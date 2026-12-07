@@ -67,7 +67,7 @@ It finds their GitHub org, reads the full PR history of their busiest repos (up 
 
 - **Job Radar** (in `~/Applications`, Dock icon) opens http://localhost:8787 in its own Chrome window. It's served by `radar/serve.py`, which starts at login (`~/Library/LaunchAgents/com.jobradar.server.plist`). **Fetch now**, the live log, filters, Applied/Saved/Hide marks and **Repo check** all run here, on this Mac, for free.
 - Automatic runs at 09:00 and 18:00: `com.jobradar.fetch.plist`. Logs: `~/Library/Logs/job-radar/`. Double-click `Fetch Job Radar.command` to run from Finder.
-- Anshika's view is the shared Claude artifact (Job Radar, claude.ai/artifact/SBkF2eD3Ua4LirGdjFeT4B). The scheduled Claude task `job-radar-sync` (09:25 and 18:25) copies each new run there with `radar/export_sync.py`. The artifact can't run code itself: Claude doesn't grant it full access on this account.
+- Anshika's view is the shared Claude artifact (Job Radar, claude.ai/artifact/SBkF2eD3Ua4LirGdjFeT4B). The scheduled Claude task `job-radar-sync` (09:25 and 18:25) copies every new run there with `radar/export_sync.py`, and keeps marks, Claude ranks and résumé edits in step both ways with `radar/websync.py` (the newer edit wins). The artifact can't run code itself: Claude doesn't grant it full access on this account.
 - The project lives in `~/job-radar` (with a link at `~/Documents/job-radar`) because macOS blocks background jobs from reading `~/Documents`.
 
 ## Schedule
