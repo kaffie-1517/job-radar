@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 OUT="${1:-$HOME/Desktop/Job Radar installer.zip}"
 TMP=$(mktemp -d); D="$TMP/job-radar"; mkdir -p "$D/state"
-rsync -a app radar config scripts requirements.txt README.md .env.example .gitignore \
+rsync -a app radar config scripts requirements.txt README.md SETUP.md .env.example .gitignore \
   "Install Job Radar.command" "Fetch Job Radar.command" "$D/" \
   --exclude __pycache__ --exclude '*.pyc' --exclude '*.plist' --exclude .DS_Store
 mkdir -p "$D/.claude/skills" && rsync -a .claude/skills/ "$D/.claude/skills/"
