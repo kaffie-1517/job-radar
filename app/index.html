@@ -394,7 +394,7 @@ async function saveProfile(p) {
   if (summary.length < 40) return note("Write at least a couple of lines about yourself.", true);
   try {
     if (LOCAL) { const r = await api("/api/profile", {person: p, summary, keywords}); if (r.error) throw new Error(r.error); await loadLocal(); }
-    else { if (!S.db) throw new Error("not signed in"); const all = {...S.profiles, [p]: {...(S.profiles[p] || {}), name: PEOPLE.find(([k]) => k === p)?.[1] || p, summary: summary.slice(0, 6000), keywords}}; await S.db.doc("config/profiles").set({profiles: all}); S.profiles = all; }
+    else { if (!S.db) throw new Error("not signed in"); const all = {...S.profiles, [p]: {...(S.profiles[p] || {}), name: PEOPLE.find(([k]) => k === p)?.[1] || p, summary: summary.slice(0, 6000), keywords, at: Date.now()}}; await S.db.doc("config/profiles").set({profiles: all, at: Date.now()}); S.profiles = all; }
     S.prof = null; render(); note("Résumé saved.");
   } catch (err) { note("Couldn't save the résumé: " + (err.message || err.code), true); }
 }
@@ -543,8 +543,13 @@ $("#rankBtn").onclick = async () => {
   }
   try {
     const out = await S.sample.json(`Score each job 0-100 for how worth applying it is for this candidate (fit, seniority they can realistically get, location works from India: remote open to India best, abroad only with visa sponsorship). Be strict about years.\nCandidate:\n${prof?.summary || p}\n\nJobs:\n${JSON.stringify(list.map(j => ({id: j.id, ...brief(j)})))}\n\nReturn JSON: [{"id": "...", "score": 0-100, "why": "max 16 words"}]`, {modelTier: "default"});
-    for (const r of Array.isArray(out) ? out : []) if (r && r.id) S.rank[p + r.id] = {score: Math.max(0, Math.min(100, Math.round(Number(r.score) || 0))), why: String(r.why || "").slice(0, 160)};
+    const ids = new Set(list.map(j => j.id)), now = Date.now(); let n = 0;
+    for (const r of Array.isArray(out) ? out : []) if (r && ids.has(r.id)) { S.rank[p + r.id] = {score: Math.max(0, Math.min(100, Math.round(Number(r.score) || 0))), why: String(r.why || "").slice(0, 160), at: now}; n++; }
+    if (!n) throw new Error("Claude's answer had no scores. Try again.");
     S.sort = "score"; $("#sort").value = "score";
+    const mine = Object.entries(S.rank).filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v]).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 300);
+    S.db.doc("rank/" + p).set({items: Object.fromEntries(mine)}).catch(e => note("Ranked, but couldn't save the scores: " + (e.message || e.code), true));
+    note(`Claude ranked ${n} roles. Its scores have a blue ring.`);
   } catch (err) { note("Claude ranking failed: " + (err.message || err.code), true); }
   b.disabled = false; b.textContent = "Rank top 30 with Claude"; render();
 };
@@ -631,6 +636,7 @@ async function loadLocal() {
   db.collection("status").onSnapshot(s => { const m = {}; for (const d of s.docs) m[d.id] = d.data(); S.status = m; render(); }, err);
   db.collection("audits").orderBy("at", "desc").limit(100).onSnapshot(s => { S.audits = s.docs.map(d => d.data()); render(); }, err);
   db.collection("checks").limit(200).onSnapshot(s => { S.checks = s.docs.map(d => ({...d.data(), id: d.id})); render(); }, () => {});
+  db.collection("rank").onSnapshot(s => { for (const d of s.docs) { const pp = d.id.replace(/^mac-/, ""); for (const [id, v] of Object.entries(d.data()?.items || {})) { const k = pp + id; if (!S.rank[k] || (v.at || 0) >= (S.rank[k].at || 0)) S.rank[k] = v; } } render(); }, () => {});
   db.doc("config/profiles").onSnapshot(s => { S.profiles = s.data()?.profiles || {}; }, () => {});
   setInterval(() => runUi("idle"), 60000);
   render();
