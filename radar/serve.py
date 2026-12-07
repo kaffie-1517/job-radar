@@ -18,10 +18,13 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import rank, state
+
 ROOT = Path(__file__).resolve().parent.parent
 DIGESTS, STATE, APP = ROOT / "digests", ROOT / "state", ROOT / "app"
 PORT = int(os.environ.get("RADAR_PORT", "8787"))
 LOCK = threading.Lock()
+PEOPLE = ("jasmeet", "anshika")
 
 
 def _json(path: Path, default):
@@ -56,8 +59,14 @@ def data(days: int = 0) -> dict:
                          "jobs": [{k: v for k, v in r.items() if k != "description"} for r in rows]})
     audits = list(_json(STATE / "audits.json", {}).values())
     me = os.environ.get("RADAR_ME", "jasmeet").strip().lower()
+    try:
+        cfg = state.load_profiles()["profiles"]
+        profiles = {k: {"name": p.get("name", k), "summary": p.get("summary", ""), "keywords": p.get("boost_keywords", [])}
+                    for k, p in cfg.items()}
+    except Exception:
+        pass
     return {"runs": runs, "jobs": jobs, "profiles": profiles, "status": _json(STATE / "marks.json", {}), "audits": audits,
-            "me": me if me in ("jasmeet", "anshika") else "jasmeet"}
+            "me": me if me in PEOPLE else "jasmeet", "rank": _json(STATE / "rank.json", {}), "claude": bool(rank.claude_bin())}
 
 
 def run_status() -> dict:
@@ -110,6 +119,39 @@ def set_mark(job_id: str, mark: dict) -> dict:
     return {"ok": True}
 
 
+def set_profile(person: str, summary, keywords) -> dict:
+    if person not in PEOPLE:
+        return {"error": "unknown person"}
+    summary = str(summary or "").strip()[:6000]
+    kws = keywords if isinstance(keywords, list) else re.split(r"[,\n]", str(keywords or ""))
+    kws = [k.strip().lower()[:40] for k in kws if str(k).strip()][:80]
+    if len(summary) < 40:
+        return {"error": "Write at least a couple of lines about yourself."}
+    with LOCK:
+        edits = state.load("profiles_local.json", {})
+        edits[person] = {"summary": summary, "keywords": kws, "at": int(time.time() * 1000)}
+        state.save("profiles_local.json", edits)
+    return {"ok": True}
+
+
+def rank_jobs(person: str, ids) -> dict:
+    if person not in PEOPLE or not isinstance(ids, list):
+        return {"error": "bad request"}
+    want = [i for i in ids if isinstance(i, str)][:30]
+    found = {}
+    for f in sorted(DIGESTS.glob("20*.json"), reverse=True):
+        for j in (_json(f, {}).get("matches") or {}).get(person, []):
+            if j.get("id") in want and j["id"] not in found:
+                found[j["id"]] = j
+        if len(found) == len(want):
+            break
+    jobs = [found[i] for i in want if i in found]
+    if not jobs:
+        return {"error": "Those roles aren't in the saved runs."}
+    summary = state.load_profiles()["profiles"].get(person, {}).get("summary", "")
+    return rank.rank(person, jobs, summary)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -154,6 +196,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, start_run())
         if self.path == "/api/audit":
             return self._send(200, run_audit(str(body.get("url", "")).strip()))
+        if self.path == "/api/profile":
+            return self._send(200, set_profile(str(body.get("person", "")), body.get("summary"), body.get("keywords")))
+        if self.path == "/api/rank":
+            return self._send(200, rank_jobs(str(body.get("person", "")), body.get("ids")))
         if self.path == "/api/marks":
             return self._send(200, set_mark(str(body.get("id", "")), body.get("mark") or {}))
         self._send(404, {"error": "not found"})
