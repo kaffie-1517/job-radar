@@ -42,3 +42,18 @@ def profiles_path():
     cfg = Path(__file__).resolve().parent.parent / "config"
     p = cfg / "profiles.yaml"
     return p if p.exists() else cfg / "profiles.example.yaml"
+
+
+def load_profiles() -> dict:
+    """profiles.yaml, with each person's summary and keywords as edited in the app (state/profiles_local.json)."""
+    import yaml
+    cfg = yaml.safe_load(profiles_path().read_text())
+    for key, edits in load("profiles_local.json", {}).items():
+        p = cfg.get("profiles", {}).get(key)
+        if p is None:
+            continue
+        if edits.get("summary"):
+            p["summary"] = edits["summary"]
+        if edits.get("keywords"):
+            p["boost_keywords"] = edits["keywords"]
+    return cfg

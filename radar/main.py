@@ -71,7 +71,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     load_env()
 
-    prof_cfg = yaml.safe_load(state.profiles_path().read_text())
+    prof_cfg = state.load_profiles()
     src = yaml.safe_load((ROOT / "config/sources.yaml").read_text())
     shared, profiles = prof_cfg["shared"], prof_cfg["profiles"]
     use_llm = bool(grok.key()) and not args.no_llm

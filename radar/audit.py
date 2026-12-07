@@ -119,8 +119,7 @@ def _repos(gh: str) -> List[dict]:
 def _our_logins() -> dict:
     """{github login: person name} from config/profiles.yaml, so the report shows your own progress."""
     try:
-        import yaml
-        profs = yaml.safe_load(state.profiles_path().read_text())["profiles"]
+        profs = state.load_profiles()["profiles"]
         return {p["github"]: p["name"] for p in profs.values() if p.get("github") and p["github"] != "your-github-login"}
     except Exception:
         return {}
