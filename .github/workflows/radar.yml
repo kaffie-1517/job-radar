@@ -1,0 +1,43 @@
+name: job radar
+
+on:
+  schedule:
+    - cron: "30 3 * * *"    # 09:00 IST
+    - cron: "30 12 * * *"   # 18:00 IST
+  workflow_dispatch:
+    inputs:
+      force_x:
+        description: "Run the X search even if it already ran today"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run radar
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.force_x }}" = "true" ]; then python -m radar --x; else python -m radar; fi
+      - name: Commit digest and state
+        run: |
+          git config user.name "job-radar"
+          git config user.email "job-radar@users.noreply.github.com"
+          git add -f digests state
+          git diff --cached --quiet || git commit -m "Radar run $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
