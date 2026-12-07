@@ -1,0 +1,83 @@
+# Where the radar looks. Add boards/companies here any time.
+
+# Funded companies whose job boards are read every run (from the kaffie vault scans).
+# Format: "<ats>/<board-slug>" where ats is ashby, greenhouse, lever or workable.
+extra_boards:
+  - ashby/Compresr
+  - ashby/Mastra
+  - ashby/PostHog
+  - ashby/SigNoz
+  - ashby/atlan
+  - ashby/camunda
+  - ashby/clickhouse
+  - ashby/cognition
+  - ashby/cohere
+  - ashby/composio
+  - ashby/encord
+  - ashby/kong
+  - ashby/kubermatic
+  - ashby/neuphonic
+  - ashby/plane
+  - ashby/prefect
+  - ashby/supabase
+  - ashby/the-token-company
+  - ashby/turbopuffer
+  - greenhouse/akuity
+  - greenhouse/canonical
+  - greenhouse/chainguard
+  - greenhouse/devrev
+  - greenhouse/gitlab
+  - greenhouse/harnessinc
+  - greenhouse/surfsense
+  - greenhouse/yugabyte
+  - lever/jumpcloud
+  - lever/metabase
+
+# Funded company names with no known board yet. The radar probes Ashby/Greenhouse/Lever
+# for each name once and caches the answer. Add accelerator portfolio names here.
+extra_companies: []
+
+yc:
+  enabled: true
+  # Only YC companies from these years onward (older ones are rarely "startups" any more).
+  min_year: 2019
+  workers: 2
+
+speedrun:
+  enabled: true
+  cohorts: [SR001, SR002, SR003, SR004, SR005, SR006, SR007, SR008]
+
+remote_boards:
+  remoteok: true
+  remotive: true
+  himalayas: true
+  weworkremotely:
+    - https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss
+    - https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss
+    - https://weworkremotely.com/categories/remote-full-stack-programming-jobs.rss
+
+hn_whos_hiring: true
+
+# Funding news: newly funded companies get probed for a job board; the rest go on the
+# "just raised, not posting yet" list (cold-email targets).
+funding_news:
+  days: 90
+  feeds:
+    - https://techcrunch.com/category/venture/feed/
+    - https://techcrunch.com/tag/funding/feed/
+    - https://news.crunchbase.com/feed/
+    - https://tech.eu/feed/
+    - https://sifted.eu/feed
+    - https://inc42.com/feed/
+    - https://entrackr.com/rss
+    - https://yourstory.com/feed
+    - https://www.siliconcanals.com/feed/
+    - https://www.uktech.news/feed
+    # EU-Startups blocks bots; Google News carries its headlines.
+    - https://news.google.com/rss/search?q=site:eu-startups.com+raises&hl=en-GB&gl=GB&ceid=GB:en
+  hn_queries: ['"raises" "seed"', '"raises" "Series A"', '"Launch HN"']
+
+x_search:
+  enabled: true
+  days: 2
+  max_views: 1500

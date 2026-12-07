@@ -1,0 +1,38 @@
+# Copy to config/profiles.yaml (git-ignored) and fill in.
+# Who the radar looks for. One fetch, scored separately for each profile.
+# Edit freely: titles are case-insensitive regexes; years are max years asked.
+
+shared:
+  # Work-mode ranking for both: remote first, then hybrid abroad with visa,
+  # then on-site abroad with visa. India on-site/hybrid is off for both.
+  remote_ok_scopes: [worldwide, india, apac, unknown]   # "unknown" = remote, region not stated
+  abroad_needs_visa: true
+  include_india_onsite: false
+  funded_only: true          # job boards like RemoteOK only count if the company is in the funded list
+  exclude_title: '\b(senior|sr\.?|staff|principal|lead|head of|director|manager|vp|vice president|architect|distinguished)\b'
+  # Engineering titles that aren't software roles, or need a language neither of you speaks.
+  exclude_role: '\b(mechanical|mechatronics|electrical|hardware|firmware|analog|rf|manufacturing|process|civil|chemical|sales|account|recruit\w*|designer|marketing|gtm|support|japanese|korean|mandarin|chinese|german|french|spanish|portuguese|italian|dutch|polish|turkish)\b'
+
+profiles:
+  jasmeet:
+    name: Jasmeet
+    github: your-github-login   # optional: repo checks show your own PRs
+    max_years: 3
+    job_types: [full-time, internship, contract]
+    include_title: '\b(software|sde|swe|engineer|developer|devops|sre|site reliability|platform|infra|infrastructure|cloud|kubernetes|backend|back-end|full[- ]?stack|founding|member of technical staff|mts|forward[- ]deployed|fde|mlops|llmops|aiops|ml platform|developer relations|devrel|developer advocate|solutions engineer|developer experience|build|release)\b'
+    boost_keywords: [kubernetes, k8s, aws, terraform, ansible, docker, prometheus, grafana, observability, opentelemetry, go, golang, python, ci/cd, github actions, linux, platform, infra, devops, sre, llmops, mlops, rust, open source]
+    summary: >
+      Replace with a short résumé: current role and years, main skills, open-source work,
+      projects, degree, where you're based and what roles you want. The scorer reads this.
+
+  anshika:
+    name: Anshika
+    github: your-github-login   # optional: repo checks show your own PRs
+    max_years: 2
+    job_types: [full-time, internship, new-grad, contract]
+    grad: "June 2027"   # graduation date, if a student
+    include_title: '\b(software|sde|swe|engineer|developer|backend|back-end|full[- ]?stack|frontend|front-end|founding|member of technical staff|mts|forward[- ]deployed|fde|ai engineer|ml engineer|machine learning|applied ai|applied scientist|llm|nlp|new grad|graduate|intern|internship)\b'
+    boost_keywords: [python, ruby, rails, ruby on rails, typescript, react, next.js, node, fastapi, redis, elasticsearch, kibana, aws lambda, llm, langchain, langgraph, agents, nlp, transformers, ml, postgres, mongodb, docker, open source, new grad, 2027, intern]
+    summary: >
+      Replace with a short résumé: current role and years, main skills, open-source work,
+      projects, degree, where you're based and what roles you want. The scorer reads this.
