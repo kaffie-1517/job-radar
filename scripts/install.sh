@@ -105,7 +105,8 @@ cat > "$AGENTS/$LABEL_FETCH.plist" <<EOF
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL_FETCH</string>
-  <key>ProgramArguments</key><array><string>/bin/zsh</string><string>-lc</string><string>$ROOT/scripts/run-detached.sh</string></array>
+  <key>ProgramArguments</key><array><string>/bin/zsh</string><string>-lc</string><string>$ROOT/scripts/run-detached.sh --wait</string></array>
+  <key>AbandonProcessGroup</key><true/>
   <key>WorkingDirectory</key><string>$ROOT</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$PATHS</string></dict>
   <key>StartCalendarInterval</key><array>
