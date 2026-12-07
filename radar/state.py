@@ -44,6 +44,21 @@ def profiles_path():
     return p if p.exists() else cfg / "profiles.example.yaml"
 
 
+def save_profile(person: str, summary, keywords, at=None) -> dict:
+    """Save one person's résumé summary and keywords to state/profiles_local.json (checked and trimmed)."""
+    import re
+    import time
+    summary = str(summary or "").strip()[:6000]
+    kws = keywords if isinstance(keywords, list) else re.split(r"[,\n]", str(keywords or ""))
+    kws = [str(k).strip().lower()[:40] for k in kws if str(k).strip()][:80]
+    if len(summary) < 40:
+        return {"error": "Write at least a couple of lines about yourself."}
+    edits = load("profiles_local.json", {})
+    edits[person] = {"summary": summary, "keywords": kws, "at": int(at or time.time() * 1000)}
+    save("profiles_local.json", edits)
+    return {"ok": True}
+
+
 def load_profiles() -> dict:
     """profiles.yaml, with each person's summary and keywords as edited in the app (state/profiles_local.json)."""
     import yaml

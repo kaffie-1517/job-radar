@@ -122,16 +122,8 @@ def set_mark(job_id: str, mark: dict) -> dict:
 def set_profile(person: str, summary, keywords) -> dict:
     if person not in PEOPLE:
         return {"error": "unknown person"}
-    summary = str(summary or "").strip()[:6000]
-    kws = keywords if isinstance(keywords, list) else re.split(r"[,\n]", str(keywords or ""))
-    kws = [k.strip().lower()[:40] for k in kws if str(k).strip()][:80]
-    if len(summary) < 40:
-        return {"error": "Write at least a couple of lines about yourself."}
     with LOCK:
-        edits = state.load("profiles_local.json", {})
-        edits[person] = {"summary": summary, "keywords": kws, "at": int(time.time() * 1000)}
-        state.save("profiles_local.json", edits)
-    return {"ok": True}
+        return state.save_profile(person, summary, keywords)
 
 
 def rank_jobs(person: str, ids) -> dict:
