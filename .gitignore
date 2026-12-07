@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+
+# Run results, marks, caches and logs stay on this Mac
+state/
+digests/
+*.zip
+config/profiles.yaml
+.claude/
