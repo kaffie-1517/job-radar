@@ -91,6 +91,7 @@ select{border:1px solid var(--line2);border-radius:8px;background:var(--panel);p
 .tag.a{background:var(--ambersoft);color:var(--amber);border-color:transparent}.tag.b{background:var(--bluesoft);color:var(--blue);border-color:transparent}
 .right{display:flex;align-items:center;gap:10px}
 .score{font:700 15px "Inter Tight",sans-serif;min-width:42px;text-align:center;border-radius:8px;padding:6px 0;background:var(--raise);color:var(--ink2);font-variant-numeric:tabular-nums}
+.score.ai{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--blue)}
 .score.hi{background:light-dark(#13804a,#1e8a52);color:#fff}.score.mid{background:var(--greensoft);color:var(--green)}
 .acts{display:flex;gap:2px}
 .ib{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}
@@ -201,6 +202,7 @@ details summary{cursor:pointer;color:var(--ink2);font-size:13px;margin-top:10px}
       <button class="chip" data-f="showDone" aria-pressed="false">Show handled</button>
       <select id="range" aria-label="Time range"><option value="all">All not done</option><option value="1">Last run</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
       <select id="sort" aria-label="Sort"><option value="score">Best match</option><option value="new">Newest</option><option value="company">Company</option></select>
+      <button class="chip" id="profBtn" hidden>Résumé</button>
       <button class="chip" id="rankBtn" hidden>Rank top 30 with Claude</button>
     </div>
     <div class="body" id="body">
@@ -227,7 +229,7 @@ const api = async (path, body) => { const r = await fetch(path, body === undefin
 const PEOPLE = [["jasmeet", "Jasmeet"], ["anshika", "Anshika"]];
 const S = {runs: [], jobs: [], status: {}, profiles: {}, audits: [], view: store.get("view", null), f: store.get("f3", {}), q: "",
   range: store.get("range3", "all"), sort: store.get("sort3", "score"), me: null, db: null, sample: null, busy: false, sel: null, limit: 60,
-  ai: {}, rank: {}, checks: [], checking: false, draft: "", lastLog: "", runErr: false};
+  ai: {}, rank: {}, checks: [], prof: null, claude: false, ranking: false, checking: false, draft: "", lastLog: "", runErr: false};
 const I = {
   user: '<path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/>', users: '<path d="M16 21a6 6 0 0 0-12 0"/><circle cx="10" cy="7" r="4"/><path d="M22 21a6 6 0 0 0-4-5.6M16 3.2a4 4 0 0 1 0 7.6"/>',
   both: '<circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/>', cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
@@ -309,7 +311,7 @@ function renderNav() {
   $("#count").textContent = cur.k === "repo" ? `${cur.c} checked` : `${fmtNum(cur.c)} ${S.f.showDone ? "" : "to go through"}`.trim();
   const person = isPerson(S.view);
   $("#jobChips").hidden = !person; $("#sort").hidden = !person; $("#searchWrap").hidden = !person;
-  $("#bar").hidden = S.view === "repo"; $("#rankBtn").hidden = !(S.sample && person);
+  $("#bar").hidden = S.view === "repo"; $("#rankBtn").hidden = !((S.sample || LOCAL) && person); $("#profBtn").hidden = !person;
 }
 function tagsFor(j) {
   const t = [];
@@ -336,7 +338,7 @@ function jobCard(j, p) {
         <button class="ib" data-act="applied" aria-pressed="${m === "applied"}" title="Applied (a)" aria-label="Mark applied">${svg("check")}</button>
         <button class="ib" data-act="hidden" aria-pressed="${m === "hidden"}" title="Seen, hide it (e)" aria-label="Mark seen">${svg("eye")}</button>
       </div>
-      <div class="score${s >= 70 ? " hi" : s >= 55 ? " mid" : ""}" title="Match score">${s || "–"}</div></div>
+      <div class="score${s >= 70 ? " hi" : s >= 55 ? " mid" : ""}${S.rank[p + j.id] ? " ai" : ""}" title="${S.rank[p + j.id] ? "Claude's score" : "Match score"}">${s || "–"}</div></div>
   </article>`;
 }
 function emptyBox(h, t) { return `<div class="empty"><h3>${esc(h)}</h3>${esc(t)}</div>`; }
@@ -377,8 +379,29 @@ function render() {
 const leadBtn = id => { const dn = mark(id, viewer()) === "done"; return `<button class="btn sm" data-done="${esc(id)}">${dn ? "Undo" : svg("check", "ic") + "Done"}</button>`; };
 
 /* ---------- detail panel ---------- */
+function renderProfile(D, p) {
+  const pr = S.profiles[p] || {}, name = PEOPLE.find(([k]) => k === p)?.[1] || p;
+  D.innerHTML = `<div class="dh"><div><h2>${esc(name)}'s résumé</h2><div class="sub" style="white-space:normal">What the radar and Claude match roles against. Paste an updated résumé any time.</div></div>
+      <button class="ib x" id="dClose" aria-label="Close">${svg("close")}</button></div>
+    <form id="profForm" class="sec" style="display:grid;gap:12px">
+      <label><h3>Summary</h3><textarea id="profSum" rows="14" style="width:100%;border:1px solid var(--line2);border-radius:10px;background:var(--panel);padding:10px 12px;font:13.5px/1.5 Inter,sans-serif;resize:vertical" placeholder="Current role and years, main skills, open-source work, projects, degree and graduation date, where you're based, which roles you want.">${esc(pr.summary || "")}</textarea></label>
+      <label><h3>Keywords that should raise a role's score (comma separated)</h3><textarea id="profKw" rows="4" style="width:100%;border:1px solid var(--line2);border-radius:10px;background:var(--panel);padding:10px 12px;font:13px/1.5 Inter,sans-serif;resize:vertical">${esc((pr.keywords || []).join(", "))}</textarea></label>
+      <div class="row2"><button class="btn pri">Save résumé</button><span class="lnk" style="text-decoration:none;align-self:center">${LOCAL ? "New keyword scores apply from the next fetch. Rank with Claude uses it right away." : "Rank with Claude uses it right away."}</span></div>
+    </form>`;
+}
+async function saveProfile(p) {
+  const summary = $("#profSum").value.trim(), keywords = $("#profKw").value.split(/[,\n]/).map(x => x.trim().toLowerCase()).filter(Boolean).slice(0, 80);
+  if (summary.length < 40) return note("Write at least a couple of lines about yourself.", true);
+  try {
+    if (LOCAL) { const r = await api("/api/profile", {person: p, summary, keywords}); if (r.error) throw new Error(r.error); await loadLocal(); }
+    else { if (!S.db) throw new Error("not signed in"); const all = {...S.profiles, [p]: {...(S.profiles[p] || {}), name: PEOPLE.find(([k]) => k === p)?.[1] || p, summary: summary.slice(0, 6000), keywords}}; await S.db.doc("config/profiles").set({profiles: all}); S.profiles = all; }
+    S.prof = null; render(); note("Résumé saved.");
+  } catch (err) { note("Couldn't save the résumé: " + (err.message || err.code), true); }
+}
 function renderDrawer() {
   const D = $("#drawer"), p = S.view;
+  if (S.prof && isPerson(p)) { $("#body").classList.add("withd"); D.hidden = false; if (!$("#profForm") || D.dataset.p !== p) { renderProfile(D, p); D.dataset.p = p; } return; }
+  D.dataset.p = "";
   const j = isPerson(p) && S.sel ? jobsFor(p).find(x => x.id === S.sel) : null;
   $("#body").classList.toggle("withd", !!j); D.hidden = !j;
   if (!j) return;
@@ -392,7 +415,7 @@ function renderDrawer() {
       ${["saved", "applied", "hidden"].map(v => `<button class="btn" data-dact="${v}" aria-pressed="${m === v}">${m === v ? "✓ " : ""}${v === "saved" ? "Save" : v === "applied" ? "Applied" : "Seen"}</button>`).join("")}</div>
     <div class="tags" style="margin-top:-4px">${tagsFor(j)}</div>
     <div class="facts">${facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
-    <div class="sec"><h3>Match ${s ? s + " / 100" : ""}</h3><div class="box">${esc(why(j, p) || "Keyword match. Add an xAI key, or use Ask Claude, for a written reason.")}</div></div>
+    <div class="sec"><h3>Match ${s ? s + " / 100" : ""}${S.rank[p + j.id] ? " · ranked by Claude" : ""}</h3><div class="box">${esc(why(j, p) || "Keyword match. Add an xAI key, or use Ask Claude, for a written reason.")}</div></div>
     ${(j.skills || []).length ? `<div class="sec"><h3>Skills they list</h3><div class="tags">${j.skills.slice(0, 14).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div></div>` : ""}
     ${j.oss?.active ? `<div class="sec"><h3>Open source</h3><div class="box">★${esc(fmtNum(j.oss.stars))}${j.oss.contributors != null ? ` · ${esc(j.oss.contributors)} contributors` : ""}${j.oss.first_mover ? " · young repo with few contributors: first-mover chance" : ""}${safeUrl(j.oss.url) ? `\n<a href="${esc(j.oss.url)}" target="_blank" rel="noopener">${esc(j.oss.url)}</a>` : ""}</div></div>` : ""}
     ${site ? `<div class="sec"><h3>Repos</h3>${audit ? `<div class="box"><span class="lane ${esc(audit.repos?.find(r => r.repo === audit.best)?.lane || "dormant")}">${esc(LANE[audit.repos?.find(r => r.repo === audit.best)?.lane] || "checked")}</span> ${esc(audit.summary || "")}</div>` : ""}
@@ -457,7 +480,7 @@ function toggleMark(id, p, v) { const cur = {...(S.status[id] || {})}; cur[p] = 
   if (v !== "saved" && cur[p] && !S.f.showDone && isPerson(S.view)) { note(`Marked ${STATE_LBL[v].toLowerCase()}. It's hidden now; turn on Show handled to see it.`); } }
 
 /* ---------- events ---------- */
-document.addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; S.view = b.dataset.view; S.sel = null; S.limit = 60; store.set("view", S.view); render(); $("#list").scrollTop = 0; });
+document.addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; S.view = b.dataset.view; S.sel = null; S.prof = null; S.limit = 60; store.set("view", S.view); render(); $("#list").scrollTop = 0; });
 $("#bar").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; S.f[b.dataset.f] = !S.f[b.dataset.f]; b.setAttribute("aria-pressed", !!S.f[b.dataset.f]); store.set("f3", S.f); S.limit = 60; render(); });
 for (const b of document.querySelectorAll("[data-f]")) b.setAttribute("aria-pressed", !!S.f[b.dataset.f]);
 $("#range").value = S.range; $("#sort").value = S.sort;
@@ -472,11 +495,14 @@ $("#list").addEventListener("click", e => {
   const act = e.target.closest("[data-act]");
   if (act) { e.stopPropagation(); return toggleMark(card.dataset.id, S.view, act.dataset.act); }
   if (e.target.closest("a")) return;
-  S.sel = S.sel === card.dataset.id ? null : card.dataset.id; render();
+  S.prof = null; S.sel = S.sel === card.dataset.id ? null : card.dataset.id; render();
 });
 $("#list").addEventListener("submit", e => { if (e.target.id !== "checkForm") return; e.preventDefault(); runCheck($("#checkUrl").value); });
 $("#list").addEventListener("input", e => { if (e.target.id === "checkUrl") S.draft = e.target.value; });
+$("#drawer").addEventListener("submit", e => { if (e.target.id !== "profForm") return; e.preventDefault(); saveProfile(S.view); });
+$("#profBtn").onclick = () => { S.prof = S.prof ? null : S.view; S.sel = null; render(); };
 $("#drawer").addEventListener("click", e => {
+  if (S.prof && e.target.closest("#dClose")) { S.prof = null; return render(); }
   const p = S.view, j = jobsFor(p).find(x => x.id === S.sel); if (!j) return;
   if (e.target.closest("#dClose")) { S.sel = null; return render(); }
   const a = e.target.closest("[data-dact]"); if (a) return toggleMark(j.id, p, a.dataset.dact);
@@ -508,10 +534,16 @@ async function fitCheck(j, p) {
 }
 $("#rankBtn").onclick = async () => {
   const p = S.view, list = visibleJobs(p).slice(0, 30), prof = S.profiles[p]; if (!list.length) return;
-  const b = $("#rankBtn"); b.disabled = true; b.textContent = "Ranking…";
+  const b = $("#rankBtn"); b.disabled = true; b.textContent = "Ranking… up to 2 min";
+  if (LOCAL) {
+    if (!S.claude) { note("Claude Code isn't installed on this Mac. In Terminal run: curl -fsSL https://claude.ai/install.sh | bash, then claude and /login.", true); }
+    else try { const r = await api("/api/rank", {person: p, ids: list.map(j => j.id)}); if (r.error) throw new Error(r.error); await loadLocal(); S.sort = "score"; $("#sort").value = "score"; note(`Claude ranked ${r.ranked} roles. Its scores have a blue ring.`); }
+    catch (err) { note("Claude ranking failed: " + err.message, true); }
+    b.disabled = false; b.textContent = "Rank top 30 with Claude"; return render();
+  }
   try {
     const out = await S.sample.json(`Score each job 0-100 for how worth applying it is for this candidate (fit, seniority they can realistically get, location works from India: remote open to India best, abroad only with visa sponsorship). Be strict about years.\nCandidate:\n${prof?.summary || p}\n\nJobs:\n${JSON.stringify(list.map(j => ({id: j.id, ...brief(j)})))}\n\nReturn JSON: [{"id": "...", "score": 0-100, "why": "max 16 words"}]`, {modelTier: "default"});
-    for (const r of Array.isArray(out) ? out : []) if (r && r.id) S.rank[p + r.id] = {score: Math.round(Number(r.score) || 0), why: String(r.why || "")};
+    for (const r of Array.isArray(out) ? out : []) if (r && r.id) S.rank[p + r.id] = {score: Math.max(0, Math.min(100, Math.round(Number(r.score) || 0))), why: String(r.why || "").slice(0, 160)};
     S.sort = "score"; $("#sort").value = "score";
   } catch (err) { note("Claude ranking failed: " + (err.message || err.code), true); }
   b.disabled = false; b.textContent = "Rank top 30 with Claude"; render();
@@ -565,7 +597,8 @@ $("#importFile").onchange = async e => { const f = e.target.files?.[0]; if (!f) 
 /* ---------- boot ---------- */
 async function loadLocal() {
   const d = await api("/api/data?days=0");
-  S.runs = d.runs; S.jobs = d.jobs; S.status = d.status || {}; S.profiles = d.profiles || {};
+  S.runs = d.runs; S.jobs = d.jobs; S.status = d.status || {}; S.profiles = d.profiles || {}; S.claude = !!d.claude;
+  S.rank = {}; for (const [pp, m] of Object.entries(d.rank || {})) for (const [id, v] of Object.entries(m || {})) S.rank[pp + id] = v;
   S.audits = d.audits || []; S.me = isPerson(d.me) ? d.me : "jasmeet"; if (!S.view) S.view = S.me; render(); if (!S.busy) runUi(S.runErr ? "err" : "idle");
 }
 (async () => {
