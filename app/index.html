@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm work tool: quiet chrome, the roles do the talking.
+   IDEA: an inbox for opportunities: triage each item to Saved, Applied, Seen or Done.
+   PICTURE: the list itself, with a detail panel beside it; a small radar mark for the run status.
+   COLOUR and TYPE: graphite neutrals, one signal red for new and high scores, green for open source; Inter Tight + Inter.
+   LAYOUT: sidebar (views + run status), main list with search and filters, detail panel on the right. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f5f7,#0e1012);--side:light-dark(#eceef1,#131619);--panel:light-dark(#ffffff,#171a1e);--raise:light-dark(#f7f8fa,#1d2126);
+ --ink:light-dark(#111418,#e9edf1);--ink2:light-dark(#4a535c,#a4aeb8);--mute:light-dark(#79828c,#77818c);
+ --line:light-dark(#e1e4e8,#262b31);--line2:light-dark(#d2d6dc,#323840);
+ --red:#e5321f;--redsoft:light-dark(#fdebe8,#3a1914);--redink:light-dark(#b42514,#ff7c6b);
+ --green:light-dark(#0f7b45,#45cf86);--greensoft:light-dark(#e4f5eb,#12301f);
+ --amber:light-dark(#8a5a00,#f0b545);--ambersoft:light-dark(#fbf1dc,#33270f);
+ --blue:light-dark(#1f5fbf,#7fb0ff);--bluesoft:light-dark(#e6effc,#15243b);
+ --r:10px;--sh:light-dark(0 1px 2px rgba(16,24,40,.06),0 1px 2px rgba(0,0,0,.4))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;letter-spacing:-.01em}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:6px}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);height:100vh}
+/* sidebar */
+.side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;gap:4px;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 14px}
+.brand svg{flex:none}.brand b{font:700 16px "Inter Tight",sans-serif}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink2);font-weight:500;text-align:left;min-height:36px}
+.nav button:hover{background:var(--raise);color:var(--ink)}
+.nav button[aria-current=true]{background:var(--panel);color:var(--ink);box-shadow:var(--sh)}
+.nav .ic{width:18px;height:18px;flex:none;opacity:.8}
+.nav .lbl{flex:1}.youtag{font-size:10.5px;font-weight:600;color:var(--mute);border:1px solid var(--line2);border-radius:5px;padding:0 5px;margin-left:7px;vertical-align:1px}.nav .n{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.nav button[aria-current=true] .n{color:var(--ink)}
+.sep{height:1px;background:var(--line);margin:10px 6px}
+.navh{font-size:11.5px;color:var(--mute);padding:4px 10px;font-weight:500}
+.run{margin-top:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.run .st{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:none}.dot.busy{background:var(--red);animation:pulse 1.2s infinite}.dot.err{background:var(--red)}
+@keyframes pulse{50%{opacity:.3}}
+.run .line{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{display:flex;gap:2px;background:var(--raise);border:1px solid var(--line);border-radius:9px;padding:2px}
+.who span{font-size:11.5px;color:var(--mute);padding:4px 6px}
+.who button{flex:1;padding:4px 6px;border-radius:7px;font-size:12px;font-weight:600;color:var(--mute);min-height:26px}
+.who button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:var(--sh)}
+.pick{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:40;padding:16px}
+.pick .card{max-width:360px;width:100%;text-align:center;padding:24px}.pick h2{font-size:19px;margin-bottom:6px}.pick p{color:var(--ink2);margin:0 0 16px;font-size:13.5px}
+.pick .row2{justify-content:center}.pick .btn{min-width:120px;min-height:40px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line2);background:var(--panel);border-radius:8px;padding:7px 12px;min-height:34px;font-weight:600;font-size:13px}
+.btn:hover{background:var(--raise)}.btn:disabled{opacity:.55;cursor:default}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn.pri:hover{opacity:.9}
+.btn.sm{min-height:28px;padding:4px 9px;font-size:12px}
+.btn svg{width:15px;height:15px;flex:none}a.btn{text-decoration:none}
+.lnk{font-size:12px;color:var(--mute);text-decoration:underline;text-underline-offset:2px}
+/* main */
+.main{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100vh;overflow:hidden}
+.top{display:flex;align-items:center;gap:12px;padding:16px 24px 10px;flex-wrap:wrap}
+.top h1{font-size:22px}.top .count{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.search{margin-left:auto;position:relative;flex:0 1 340px}
+.search input{width:100%;height:36px;border:1px solid var(--line2);border-radius:9px;background:var(--panel);padding:0 12px 0 34px;font-size:14px}
+.search svg{position:absolute;left:11px;top:10px;color:var(--mute)}
+.search kbd{position:absolute;right:9px;top:8px}
+kbd{font:500 11px Inter,sans-serif;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--mute);background:var(--raise)}
+.bar{display:flex;align-items:center;gap:6px;padding:0 24px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.chip{border:1px solid var(--line2);background:var(--panel);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:500;color:var(--ink2);min-height:30px}
+.chip:hover{color:var(--ink)}.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+select{border:1px solid var(--line2);border-radius:8px;background:var(--panel);padding:4px 8px;min-height:30px;font-size:12.5px}
+.bar .grow{flex:1}
+.body{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden}
+.body.withd{grid-template-columns:minmax(0,1fr) 420px}
+.list{overflow:auto;padding:14px 24px 60px;display:flex;flex-direction:column;gap:8px}
+/* job card */
+.job{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;cursor:pointer;box-shadow:var(--sh)}
+.job:hover{border-color:var(--line2)}.job.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.job.done{opacity:.5}
+.logo{width:40px;height:40px;border-radius:9px;display:grid;place-items:center;font:700 16px "Inter Tight",sans-serif;color:#fff;background:hsl(var(--h) 45% 42%)}
+.t{font-weight:600;font-size:14.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--ink2);font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.tag{font-size:11.5px;font-weight:500;border-radius:6px;padding:1px 7px;background:var(--raise);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.tag.g{background:var(--greensoft);color:var(--green);border-color:transparent}.tag.r{background:var(--redsoft);color:var(--redink);border-color:transparent}
+.tag.a{background:var(--ambersoft);color:var(--amber);border-color:transparent}.tag.b{background:var(--bluesoft);color:var(--blue);border-color:transparent}
+.right{display:flex;align-items:center;gap:10px}
+.score{font:700 15px "Inter Tight",sans-serif;min-width:42px;text-align:center;border-radius:8px;padding:6px 0;background:var(--raise);color:var(--ink2);font-variant-numeric:tabular-nums}
+.score.hi{background:light-dark(#13804a,#1e8a52);color:#fff}.score.mid{background:var(--greensoft);color:var(--green)}
+.acts{display:flex;gap:2px}
+.ib{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}
+.ib:hover{background:var(--raise);color:var(--ink)}.ib[aria-pressed=true]{color:var(--red)}
+.ib svg{width:17px;height:17px}
+.state{font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 7px}
+.state.saved{background:var(--bluesoft);color:var(--blue)}.state.applied{background:var(--greensoft);color:var(--green)}.state.hidden,.state.done{background:var(--raise);color:var(--mute)}
+.empty{border:1px dashed var(--line2);border-radius:12px;padding:40px 24px;text-align:center;color:var(--mute)}
+.empty h3{color:var(--ink);font-size:16px;margin-bottom:6px}
+.more{align-self:center;margin:8px 0}
+/* drawer */
+.drawer{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:20px 22px 40px;display:flex;flex-direction:column;gap:16px}
+.dh{display:flex;gap:12px;align-items:flex-start}.dh .logo{width:48px;height:48px;font-size:19px}
+.dh h2{font-size:19px;line-height:1.25}.dh .sub{white-space:normal}
+.x{margin-left:auto}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.facts div{background:var(--panel);padding:9px 11px}.facts span{display:block;font-size:11.5px;color:var(--mute)}.facts b{font-weight:500;font-size:13px}
+.sec h3{font-size:12.5px;color:var(--mute);font-family:Inter,sans-serif;font-weight:500;margin-bottom:6px}
+.box{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:13.5px;white-space:pre-wrap}
+.row2{display:flex;gap:8px;flex-wrap:wrap}
+/* other views */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--sh)}
+.card.done{opacity:.5}
+.ch{display:flex;align-items:center;gap:10px}.ch .t{flex:1}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.cols div{background:var(--raise);border-radius:8px;padding:9px 11px;font-size:13px}.cols span{display:block;font-size:11.5px;color:var(--mute);margin-bottom:3px}
+.dt{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);overflow-x:auto}
+.dt table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.dt .w-co{width:220px}.dt .w-n{width:104px}.dt .w-d{width:116px}.dt .w-a{width:96px}
+.dt th{background:var(--raise);text-align:left;font-weight:500;color:var(--mute);font-size:12px;padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.dt td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.dt tr:last-child td{border-bottom:0}.dt tbody tr:hover td{background:var(--raise)}
+.dt tr.done td:not(:last-child){opacity:.45}
+.dt .co{display:flex;align-items:center;gap:10px;font-weight:600;white-space:nowrap}
+.dt .co .logo{width:28px;height:28px;font-size:12px;border-radius:7px}
+.dt .num{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dt .mut{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dt .news{color:var(--ink2)}.dt .co{overflow:hidden;text-overflow:ellipsis}.dt .news div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dt .news a{text-decoration:none}.dt .news a:hover{text-decoration:underline}
+.dt .news small{color:var(--mute);font-size:12px;margin-left:6px}
+.dt .roles div+div{margin-top:3px}
+.dt td.act{text-align:right;width:1%;white-space:nowrap}
+.amt{font:700 14px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.check{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:var(--sh)}
+.check input{flex:1;border:0;background:transparent;font-size:15px;padding:0 6px;min-height:36px;outline:0}
+.lane{font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.lane.first-mover,.lane.early{background:var(--greensoft);color:var(--green)}.lane.spread-thin{background:var(--bluesoft);color:var(--blue)}.lane.slow{background:var(--ambersoft);color:var(--amber)}
+.lane.crowded,.lane.closed,.lane.dormant{background:var(--raise);color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.kpi{background:var(--raise);border-radius:8px;padding:9px 11px}.kpi b{display:block;font:700 18px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}.kpi span{font-size:11.5px;color:var(--mute)}
+details summary{cursor:pointer;color:var(--ink2);font-size:13px;margin-top:10px}
+.tbl{overflow-x:auto;margin-top:8px}.tbl table{border-collapse:collapse;width:100%;font-size:12.5px}
+.tbl th,.tbl td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}.tbl th{color:var(--mute);font-weight:500}.tbl .n{text-align:right;font-variant-numeric:tabular-nums}
+/* log + toast */
+.sheet{position:fixed;left:244px;right:16px;bottom:16px;max-height:46vh;background:#0b0d0f;color:#cfd6dc;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;z-index:20}
+.sheet header{display:flex;align-items:center;padding:8px 10px 8px 14px;font-size:12.5px;color:#9aa4ad;gap:8px}.sheet header b{color:#fff;font-weight:600}
+.sheet pre{margin:0;padding:0 14px 14px;overflow:auto;font:12px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.sheet .ib{color:#9aa4ad}.sheet .ib:hover{background:#1c2024;color:#fff}
+.toast{position:fixed;right:18px;bottom:18px;max-width:420px;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 14px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:30;display:flex;gap:10px;align-items:flex-start}
+.toast.err{background:var(--red);color:#fff}
+.keys{font-size:12px;color:var(--mute);padding:6px 24px 0;display:flex;gap:12px;flex-wrap:wrap}
+@media(max-width:1180px){.body.withd{grid-template-columns:minmax(0,1fr)}.drawer{position:fixed;right:0;top:0;bottom:0;width:min(440px,100vw);z-index:15;box-shadow:-10px 0 40px rgba(0,0,0,.2)}}
+@media(max-width:820px){
+ body{overflow:auto}.app{grid-template-columns:1fr;height:auto}.main{height:auto;overflow:visible}.body{overflow:visible}.list{overflow:visible;padding:12px 14px 80px}
+ .side{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:0;z-index:10}
+ .brand,.sep,.navh,.keys{display:none}.nav{flex-direction:row;flex:none}.nav button{white-space:nowrap;flex:none}.run{flex:none;margin:0 0 0 8px;padding:4px 6px;grid-auto-flow:column;align-items:center;border:0;background:none}.run .line,.run .row2,#runState{display:none}
+ .top,.bar{padding-left:14px;padding-right:14px}.search{flex-basis:100%;margin:0}
+ .job{grid-template-columns:36px minmax(0,1fr)}.job .right{grid-column:1/-1;justify-content:space-between}
+ .dt .hm{display:none}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.sheet{left:12px;right:12px}
+}
+@media(prefers-reduced-motion:reduce){.dot.busy{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Views">
+    <div class="brand"><svg width="26" height="26" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="54" fill="#16191c"/><g fill="none" stroke="#d5dbe0" stroke-opacity=".35" stroke-width="10"><circle cx="128" cy="128" r="92"/><circle cx="128" cy="128" r="50"/></g><path d="M128 128 L128 32 A96 96 0 0 1 211 80 Z" fill="#e5321f" fill-opacity=".85"/><circle cx="174" cy="86" r="13" fill="#e5321f"/></svg><b>Job Radar</b></div>
+    <div class="navh">Roles</div>
+    <nav class="nav" id="nav1"></nav>
+    <div class="sep"></div>
+    <div class="navh">Leads</div>
+    <nav class="nav" id="nav2"></nav>
+    <div class="run" id="run">
+      <div class="who" id="who" hidden role="group" aria-label="Who is using this"><button data-who="jasmeet">Jasmeet</button><button data-who="anshika">Anshika</button></div>
+      <div class="st"><span class="dot" id="dot"></span><span id="runState">Loading…</span></div>
+      <div class="line" id="runLine"></div>
+      <div class="line" id="fetchHint" hidden style="white-space:normal">Fetch now is in the Job Radar app on your Mac. This shared view updates after each sync.</div>
+      <button class="btn pri" id="fetchBtn" hidden>Fetch now</button>
+      <div class="row2"><button class="lnk" id="logBtn" hidden>View log</button><label class="lnk" for="importFile" id="importLbl" hidden>Import run file</label><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+    </div>
+  </aside>
+  <section class="main">
+    <header class="top">
+      <h1 id="title">Roles</h1><span class="count" id="count"></span>
+      <label class="search" id="searchWrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search title, company, skill, city" aria-label="Search"><kbd>/</kbd></label>
+    </header>
+    <div class="bar" id="bar">
+      <span id="jobChips">
+        <button class="chip" data-f="remote" aria-pressed="false">Remote</button>
+        <button class="chip" data-f="visa" aria-pressed="false">Visa abroad</button>
+        <button class="chip" data-f="oss" aria-pressed="false">Open source</button>
+        <button class="chip" data-f="first" aria-pressed="false">First-mover repo</button>
+        <button class="chip" data-f="yc" aria-pressed="false">YC</button>
+        <button class="chip" data-f="intern" aria-pressed="false">Intern / new grad</button>
+        <button class="chip" data-f="saved" aria-pressed="false">Saved</button>
+      </span>
+      <span class="grow"></span>
+      <button class="chip" data-f="showDone" aria-pressed="false">Show handled</button>
+      <select id="range" aria-label="Time range"><option value="all">All not done</option><option value="1">Last run</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+      <select id="sort" aria-label="Sort"><option value="score">Best match</option><option value="new">Newest</option><option value="company">Company</option></select>
+      <button class="chip" id="rankBtn" hidden>Rank top 30 with Claude</button>
+    </div>
+    <div class="body" id="body">
+      <div class="list" id="list"><div class="empty"><h3>Loading</h3>Reading the radar's results…</div></div>
+      <aside class="drawer" id="drawer" hidden aria-label="Details"></aside>
+    </div>
+  </section>
+</div>
+<div class="pick" id="pick" hidden><div class="card"><h2>Who's using this?</h2><p>You share one Claude account, so pick your name. Your Save, Applied, Seen and Done marks go under it. This browser remembers it.</p><div class="row2"><button class="btn pri" data-who="jasmeet">Jasmeet</button><button class="btn pri" data-who="anshika">Anshika</button></div></div></div>
+<div class="sheet" id="sheet" hidden><header><b>Run log</b><span id="sheetState"></span><span style="flex:1"></span><button class="ib" id="sheetX" aria-label="Close log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><pre id="log"></pre></div>
+<div class="toast" id="toast" hidden role="status"><span id="toastText"></span><button class="ib" id="toastX" aria-label="Dismiss" style="width:20px;height:20px;color:inherit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => /^https:\/\//.test(String(u || "")) ? String(u) : "";
+const store = {get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+/* One page, two homes: served by radar/serve.py on Jasmeet's Mac (LOCAL: runs everything via /api),
+   or inside Claude as the shared view for Anshika (claude.use db). */
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const api = async (path, body) => { const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json", "X-Radar": "1"}, body: JSON.stringify(body)}); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); };
+
+const PEOPLE = [["jasmeet", "Jasmeet"], ["anshika", "Anshika"]];
+const S = {runs: [], jobs: [], status: {}, profiles: {}, audits: [], view: store.get("view", null), f: store.get("f3", {}), q: "",
+  range: store.get("range3", "all"), sort: store.get("sort3", "score"), me: null, db: null, sample: null, busy: false, sel: null, limit: 60,
+  ai: {}, rank: {}, checks: [], checking: false, draft: "", lastLog: "", runErr: false};
+const I = {
+  user: '<path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/>', users: '<path d="M16 21a6 6 0 0 0-12 0"/><circle cx="10" cy="7" r="4"/><path d="M22 21a6 6 0 0 0-4-5.6M16 3.2a4 4 0 0 1 0 7.6"/>',
+  both: '<circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/>', cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+  x: '<path d="M4 4l16 16M20 4 4 20"/>', git: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"/>',
+  save: '<path d="M6 3h12v18l-6-4-6 4z"/>', check: '<path d="M4 12l5 5L20 6"/>', eye: '<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.6 12.6 0 0 1-3.2 4.2M6.1 6.1A12.3 12.3 0 0 0 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 4-.9"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>'};
+const svg = (k, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+let toastT;
+function note(t, err) { const el = $("#toast"); clearTimeout(toastT); if (!t) { el.hidden = true; return; } $("#toastText").textContent = t; el.classList.toggle("err", !!err); el.hidden = false; if (!err) toastT = setTimeout(() => el.hidden = true, 5000); }
+$("#toastX").onclick = () => note("");
+const hue = s => { let h = 7; for (const c of String(s || "")) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const logo = name => `<div class="logo" style="--h:${hue(name)}" aria-hidden="true">${esc(String(name || "?").trim().charAt(0).toUpperCase())}</div>`;
+const keyOf = v => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+const viewer = () => S.me || "jasmeet";
+const isPerson = v => PEOPLE.some(([k]) => k === v);
+const fmtNum = n => Number(n || 0).toLocaleString();
+const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+
+/* ---------- data ---------- */
+function since() { if (S.range === "all") return 0; if (S.range === "1") return S.runs[0]?.at ?? 0; return Date.now() - Number(S.range) * 864e5; }
+const inRange = () => { const cut = since(); return S.runs.filter(r => r.at >= cut); };
+function jobsFor(p) {
+  const cut = since(), seen = new Map();
+  for (const d of S.jobs) if (d.person === p && d.at >= cut) for (const j of d.jobs || []) if (!seen.has(j.id)) seen.set(j.id, {...j, _at: d.at});
+  return [...seen.values()];
+}
+const score = (j, p) => S.rank[p + j.id]?.score ?? j.scores?.[p]?.score ?? 0;
+const why = (j, p) => S.rank[p + j.id]?.why || j.scores?.[p]?.why || "";
+const mark = (id, p) => S.status[id]?.[p] || "";
+const handled = (id, p) => ["applied", "hidden", "done"].includes(mark(id, p));
+function pass(j, p) {
+  const f = S.f;
+  if (!f.showDone && handled(j.id, p)) return false;
+  if (f.saved && mark(j.id, p) !== "saved") return false;
+  if (f.remote && j.workplace !== "remote") return false;
+  if (f.visa && !(j.tier === 2 || j.tier === 3)) return false;
+  if (f.oss && !j.oss?.active) return false;
+  if (f.first && !j.oss?.first_mover) return false;
+  const tags = (j.company_tags || []).join(" ");
+  if (f.yc && !/\bYC\b/.test(tags)) return false;
+  if (f.intern && !(j.job_type === "internship" || j.min_years === 0 || /intern|new grad|graduate/i.test(j.title))) return false;
+  if (S.q) { const h = [j.title, j.company, tags, (j.skills || []).join(" "), j.location, j.company_one_liner].join(" ").toLowerCase(); if (!S.q.split(/\s+/).every(w => h.includes(w))) return false; }
+  return true;
+}
+function sorted(list, p) {
+  const by = {score: (a, b) => score(b, p) - score(a, p) || (b._at - a._at), new: (a, b) => (b._at - a._at) || String(b.posted || "").localeCompare(String(a.posted || "")), company: (a, b) => String(a.company).localeCompare(String(b.company)) || score(b, p) - score(a, p)};
+  return list.sort(by[S.sort] || by.score);
+}
+const visibleJobs = p => sorted(jobsFor(p).filter(j => pass(j, p)), p);
+function rangeRaised() { const m = new Map(); for (const r of inRange()) for (const x of r.just_raised || []) { const k = keyOf(x.name); if (k && !m.has(k)) m.set(k, x); } return [...m.values()]; }
+function rangeX() { const m = new Map(); for (const r of inRange()) for (const x of r.x_posts || []) { const k = x.url || x.author + x.company; if (!m.has(k)) m.set(k, x); } return [...m.values()]; }
+function rangeBoth() {
+  const companies = {}, cities = {};
+  for (const r of [...inRange()].reverse()) {
+    for (const [co, d] of Object.entries(r.both?.companies || {})) companies[co] = {jasmeet: [...new Set([...(companies[co]?.jasmeet || []), ...(d.jasmeet || [])])], anshika: [...new Set([...(companies[co]?.anshika || []), ...(d.anshika || [])])]};
+    for (const [c, n] of Object.entries(r.both?.cities || {})) cities[c] = (cities[c] || 0) + n;
+  }
+  return {companies, cities};
+}
+const leadOk = id => S.f.showDone || mark(id, viewer()) !== "done";
+const raisedItems = () => rangeRaised().filter(x => leadOk("r-" + keyOf(x.name)));
+const xItems = () => rangeX().filter(x => leadOk("x-" + keyOf(x.url || x.author)));
+const bothItems = () => Object.entries(rangeBoth().companies).filter(([co]) => leadOk("b-" + keyOf(co)));
+
+/* ---------- views ---------- */
+const VIEWS = () => [
+  ...PEOPLE.map(([k, n]) => ({k, n, sub: n, you: k === viewer(), icon: k === "jasmeet" ? "user" : "users", c: visibleJobs(k).length, grp: 1})),
+  {k: "both", n: "Both of you", icon: "both", c: bothItems().length, grp: 1},
+  {k: "raised", n: "Just raised", icon: "cash", c: raisedItems().length, grp: 2},
+  {k: "x", n: "X posts", icon: "x", c: xItems().length, grp: 2},
+  {k: "repo", n: "Repo check", icon: "git", c: S.audits.length, grp: 2}];
+function renderNav() {
+  const vs = VIEWS();
+  const b = v => `<button data-view="${v.k}" aria-current="${S.view === v.k}">${svg(v.icon, "ic")}<span class="lbl">${esc(v.n)}${v.you ? `<span class="youtag">you</span>` : ""}</span><span class="n">${fmtNum(v.c)}</span></button>`;
+  $("#nav1").innerHTML = vs.filter(v => v.grp === 1).map(b).join("");
+  $("#nav2").innerHTML = vs.filter(v => v.grp === 2).map(b).join("");
+  const cur = vs.find(v => v.k === S.view) || vs[0];
+  $("#title").textContent = isPerson(cur.k) ? `${cur.sub}'s roles` : cur.n;
+  $("#count").textContent = cur.k === "repo" ? `${cur.c} checked` : `${fmtNum(cur.c)} ${S.f.showDone ? "" : "to go through"}`.trim();
+  const person = isPerson(S.view);
+  $("#jobChips").hidden = !person; $("#sort").hidden = !person; $("#searchWrap").hidden = !person;
+  $("#bar").hidden = S.view === "repo"; $("#rankBtn").hidden = !(S.sample && person);
+}
+function tagsFor(j) {
+  const t = [];
+  for (const x of [...new Set(j.company_tags || [])]) t.push(`<span class="tag${/raised/.test(x) ? " r" : /\bYC\b/.test(x) ? " a" : ""}">${esc(x)}</span>`);
+  if (j.oss?.active) t.push(`<span class="tag g">Open source ★${esc(fmtNum(j.oss.stars))}</span>`);
+  if (j.oss?.first_mover) t.push(`<span class="tag g">First-mover repo</span>`);
+  if (j.workplace === "remote") t.push(`<span class="tag b">Remote</span>`);
+  if (j.visa === "sponsors") t.push(`<span class="tag b">Visa sponsor</span>`);
+  if (j.job_type && j.job_type !== "full-time") t.push(`<span class="tag">${esc(j.job_type)}</span>`);
+  return t.join("");
+}
+const expTxt = j => j.min_years === 0 ? "New grad ok" : j.min_years ? `${j.min_years}+ yrs` : "";
+const STATE_LBL = {saved: "Saved", applied: "Applied", hidden: "Seen", done: "Done"};
+function jobCard(j, p) {
+  const s = score(j, p), m = mark(j.id, p), other = PEOPLE.find(([k]) => k !== p), om = mark(j.id, other[0]);
+  const sub = [j.company, j.location || "Location not stated", expTxt(j), j.salary].filter(Boolean).join(" · ");
+  return `<article class="job${S.sel === j.id ? " sel" : ""}${handled(j.id, p) ? " done" : ""}" data-id="${esc(j.id)}" tabindex="0">
+    ${logo(j.company)}
+    <div><div class="t">${esc(j.title)}</div><div class="sub">${esc(sub)}</div>
+      <div class="tags">${tagsFor(j)}${om ? `<span class="tag">${esc(other[1])}: ${esc(STATE_LBL[om] || om)}</span>` : ""}</div></div>
+    <div class="right">${m ? `<span class="state ${esc(m)}">${esc(STATE_LBL[m] || m)}</span>` : ""}
+      <div class="acts">
+        <button class="ib" data-act="saved" aria-pressed="${m === "saved"}" title="Save (s)" aria-label="Save">${svg("save")}</button>
+        <button class="ib" data-act="applied" aria-pressed="${m === "applied"}" title="Applied (a)" aria-label="Mark applied">${svg("check")}</button>
+        <button class="ib" data-act="hidden" aria-pressed="${m === "hidden"}" title="Seen, hide it (e)" aria-label="Mark seen">${svg("eye")}</button>
+      </div>
+      <div class="score${s >= 70 ? " hi" : s >= 55 ? " mid" : ""}" title="Match score">${s || "–"}</div></div>
+  </article>`;
+}
+function emptyBox(h, t) { return `<div class="empty"><h3>${esc(h)}</h3>${esc(t)}</div>`; }
+function render() {
+  if (!S.view) S.view = viewer();
+  renderNav();
+  const L = $("#list"), p = S.view;
+  if (isPerson(p)) {
+    const list = visibleJobs(p);
+    if (S.sel && !list.some(j => j.id === S.sel) && !jobsFor(p).some(j => j.id === S.sel)) S.sel = null;
+    L.innerHTML = list.length ? list.slice(0, S.limit).map(j => jobCard(j, p)).join("") + (list.length > S.limit ? `<button class="btn more" id="moreBtn">Show ${Math.min(60, list.length - S.limit)} more</button>` : "")
+      : S.jobs.length ? emptyBox(S.f.showDone || S.q || Object.values(S.f).some(Boolean) ? "Nothing matches" : "All caught up", S.q || Object.values(S.f).some(Boolean) ? "Try fewer filters or a different search." : "Every role so far is applied or seen. New ones land after the next run.")
+      : emptyBox("No roles yet", LOCAL ? "Press Fetch now. A run takes about 10 minutes." : "Runs come from the Job Radar app on Jasmeet's Mac, twice a day.");
+  } else if (p === "both") {
+    const B = rangeBoth(), items = bothItems();
+    const roles = d => { const m = new Map(); for (const r of [...(d.jasmeet || []), ...(d.anshika || [])]) { const k = r.toLowerCase().trim(); if (!m.has(k)) m.set(k, r); } return [...m.values()]; };
+    L.innerHTML = ((items.length ? `<div class="dt"><table><thead><tr><th class="w-co">Company</th><th>Role</th><th class="w-a"></th></tr></thead><tbody>${items.map(([co, d]) => { const id = "b-" + keyOf(co), dn = mark(id, viewer()) === "done";
+      return `<tr class="${dn ? "done" : ""}"><td><div class="co">${logo(co)}${esc(co)}</div></td><td class="roles">${roles(d).map(r => `<div>${esc(r)}</div>`).join("")}</td><td class="act">${leadBtn(id)}</td></tr>`; }).join("")}</tbody></table></div>` : "")
+      || emptyBox("No shared companies yet", "When one company has a strong role for each of you, it shows here."))
+      + (Object.keys(B.cities).length ? `<div class="card"><div class="t">Cities abroad with visa roles for both</div><div class="tags" style="margin-top:8px">${Object.entries(B.cities).map(([c, n]) => `<span class="tag b">${esc(c)} · ${n}</span>`).join("")}</div></div>` : "");
+  } else if (p === "raised") {
+    const items = raisedItems();
+    L.innerHTML = (items.length ? `<div class="dt"><table><thead><tr><th class="w-co">Company</th><th class="w-n">Amount</th><th class="w-n">Round</th><th class="w-d">Announced</th><th class="hm">News</th><th class="w-a"></th></tr></thead><tbody>${items.map(x => { const id = "r-" + keyOf(x.name), dn = mark(id, viewer()) === "done", link = safeUrl(x.link), h = x.headline || "";
+      return `<tr class="${dn ? "done" : ""}"><td><div class="co">${logo(x.name)}${esc(x.name)}</div></td><td class="num">${esc(x.amount || "–")}</td><td class="mut">${esc(x.round || "–")}</td><td class="mut">${esc(x.date || "–")}</td>
+        <td class="news hm" title="${esc(h)}"><div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(h || "Read")}</a>` : esc(h)}${x.feed ? `<small>${esc(x.feed)}</small>` : ""}</div></td><td class="act">${leadBtn(id)}</td></tr>`; }).join("")}</tbody></table></div>` : "")
+      || emptyBox("No new funding leads", "Newly funded companies without a public job board show here. Cold-email the founders.");
+  } else if (p === "x") {
+    const items = xItems(), last = S.runs[0];
+    L.innerHTML = items.map(x => { const id = "x-" + keyOf(x.url || x.author), dn = mark(id, viewer()) === "done", link = safeUrl(x.url);
+      return `<div class="card${dn ? " done" : ""}"><div class="ch">${logo(x.author || x.company)}<div class="t">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(x.author || "Post")}</a>` : esc(x.author)}${x.company ? " · " + esc(x.company) : ""}</div>${leadBtn(id)}</div>
+        <div class="sub" style="white-space:normal;margin-top:6px">${esc([x.roles, x.location, x.posted, x.views != null ? fmtNum(x.views) + " views" : "", x.fits ? "fits " + x.fits : ""].filter(Boolean).join(" · "))}</div>${x.why ? `<div class="box" style="margin-top:8px">${esc(x.why)}</div>` : ""}</div>`; }).join("")
+      || emptyBox("No X posts yet", last?.stats?.x_note || "The X search needs XAI_API_KEY in the radar's .env file.");
+  } else {
+    L.innerHTML = repoPanel();
+  }
+  renderDrawer();
+}
+const leadBtn = id => { const dn = mark(id, viewer()) === "done"; return `<button class="btn sm" data-done="${esc(id)}">${dn ? "Undo" : svg("check", "ic") + "Done"}</button>`; };
+
+/* ---------- detail panel ---------- */
+function renderDrawer() {
+  const D = $("#drawer"), p = S.view;
+  const j = isPerson(p) && S.sel ? jobsFor(p).find(x => x.id === S.sel) : null;
+  $("#body").classList.toggle("withd", !!j); D.hidden = !j;
+  if (!j) return;
+  const m = mark(j.id, p), url = safeUrl(j.url), site = safeUrl(j.company_site), s = score(j, p);
+  const facts = [["Location", j.location || "Not stated"], ["Work mode", j.workplace || "Not stated"], ["Type", j.job_type || "Not stated"], ["Experience", expTxt(j) || "Not stated"],
+    ["Visa", {sponsors: "Sponsors", "not-required": "Not required", no: "No sponsorship"}[j.visa] || "Not stated"], ["Salary", j.salary || "Not stated"], ["Posted", j.posted || "–"], ["Found", j._at ? ago(j._at) : "–"]];
+  const audit = S.audits.find(a => site && a.site && keyOf(a.site).includes(keyOf(site).replace(/^https-|^http-/, "").replace(/^www-/, "")));
+  D.innerHTML = `<div class="dh">${logo(j.company)}<div><h2>${esc(j.title)}</h2><div class="sub">${esc(j.company)}${j.company_one_liner ? " · " + esc(j.company_one_liner) : ""}</div></div>
+      <button class="ib x" id="dClose" aria-label="Close details">${svg("close")}</button></div>
+    <div class="row2">${url ? `<a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">${svg("open", "ic")}Open posting</a>` : ""}
+      ${["saved", "applied", "hidden"].map(v => `<button class="btn" data-dact="${v}" aria-pressed="${m === v}">${m === v ? "✓ " : ""}${v === "saved" ? "Save" : v === "applied" ? "Applied" : "Seen"}</button>`).join("")}</div>
+    <div class="tags" style="margin-top:-4px">${tagsFor(j)}</div>
+    <div class="facts">${facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
+    <div class="sec"><h3>Match ${s ? s + " / 100" : ""}</h3><div class="box">${esc(why(j, p) || "Keyword match. Add an xAI key, or use Ask Claude, for a written reason.")}</div></div>
+    ${(j.skills || []).length ? `<div class="sec"><h3>Skills they list</h3><div class="tags">${j.skills.slice(0, 14).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div></div>` : ""}
+    ${j.oss?.active ? `<div class="sec"><h3>Open source</h3><div class="box">★${esc(fmtNum(j.oss.stars))}${j.oss.contributors != null ? ` · ${esc(j.oss.contributors)} contributors` : ""}${j.oss.first_mover ? " · young repo with few contributors: first-mover chance" : ""}${safeUrl(j.oss.url) ? `\n<a href="${esc(j.oss.url)}" target="_blank" rel="noopener">${esc(j.oss.url)}</a>` : ""}</div></div>` : ""}
+    ${site ? `<div class="sec"><h3>Repos</h3>${audit ? `<div class="box"><span class="lane ${esc(audit.repos?.find(r => r.repo === audit.best)?.lane || "dormant")}">${esc(LANE[audit.repos?.find(r => r.repo === audit.best)?.lane] || "checked")}</span> ${esc(audit.summary || "")}</div>` : ""}
+      <button class="btn" id="dAudit" style="margin-top:8px" ${S.checking ? "disabled" : ""}>${S.checking ? "Checking repos…" : !LOCAL ? (queuedFor(site) ? "Queued for the next sync" : "Queue a repo check") : audit ? "Check repos again" : "Check their repos"}</button></div>` : ""}
+    ${S.sample ? `<div class="sec"><h3>Ask Claude</h3>${S.ai[p + j.id] ? `<div class="box" id="aiBox">${esc(S.ai[p + j.id])}</div>` : ""}<button class="btn" id="dAsk" style="margin-top:8px">Fit check and opening line</button></div>` : ""}`;
+}
+
+/* ---------- repo check ---------- */
+const LANE = {"first-mover": "First mover", early: "Early", "spread-thin": "Spread thin", slow: "Slow", crowded: "Crowded", closed: "Closed door", dormant: "Dormant"};
+function auditCard(a) {
+  const best = (a.repos || []).find(r => r.repo === a.best);
+  const mine = (a.repos || []).flatMap(r => Object.entries(r.ours || {}).map(([w, v]) => `${w}: ${v.merged} merged, ${v.open} open in ${r.repo.split("/")[1]}`));
+  const rows = (a.repos || []).map(r => r.error ? `<tr><td>${esc(r.repo)}</td><td colspan="9">couldn't read PRs</td></tr>` :
+    `<tr><td>${safeUrl(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.repo)}</a>` : esc(r.repo)}${r.truncated ? "*" : ""}</td><td class="n">${esc(fmtNum(r.stars))}</td><td>${esc(r.lang)}</td><td class="n">${esc(r.outsiders_ever)}</td><td class="n">${esc(r.outsider_merged_ever)}</td><td class="n">${esc(r.outsiders_merged_60d)}</td><td class="n">${esc(r.merges_per_week)}</td><td>${esc(r.last_outsider_merge || "–")}</td><td>${esc((r.top_outsiders || []).slice(0, 3).map(([u, n]) => u + " " + n).join(", ") || "–")}</td><td><span class="lane ${esc(r.lane)}">${esc(LANE[r.lane] || r.lane)}</span></td></tr>`).join("");
+  return `<div class="card"><div class="ch">${logo(a.name || a.github)}<div class="t">${esc(a.name || a.input)} ${a.yc ? `<span class="tag a">${esc(a.yc)}</span>` : ""}</div>
+      ${best ? `<span class="lane ${esc(best.lane)}">${esc(LANE[best.lane] || best.lane)}</span>` : `<span class="lane dormant">${a.open_source ? "No active repo" : "Not open source"}</span>`}
+      ${LOCAL && a.input ? `<button class="btn sm" data-recheck="${esc(a.input)}" ${S.checking ? "disabled" : ""}>Recheck</button>` : ""}</div>
+    <div class="sub" style="margin-top:6px">${esc([a.github ? "github.com/" + a.github : "", "checked " + (a.at ? new Date(a.at).toLocaleDateString([], {dateStyle: "medium"}) : "")].filter(Boolean).join(" · "))}</div>
+    <div class="box" style="margin-top:10px">${esc(a.summary || "")}</div>
+    ${best ? `<div class="kpis"><div class="kpi"><b>${esc(best.outsiders_ever)}</b><span>outside contributors ever</span></div><div class="kpi"><b>${esc(best.outsiders_merged_60d)}</b><span>outsiders merged, 60 days</span></div><div class="kpi"><b>${esc(best.merges_per_week)}</b><span>merges a week (all)</span></div><div class="kpi"><b>${esc(best.median_days_to_merge ?? "–")}</b><span>days to merge an outsider PR</span></div></div>` : ""}
+    ${mine.length ? `<div class="tags" style="margin-top:10px">${mine.map(x => `<span class="tag g">${esc(x)}</span>`).join("")}</div>` : ""}
+    ${rows ? `<details><summary>All ${a.repos.length} repos</summary><div class="tbl"><table><thead><tr><th>Repo</th><th class="n">★</th><th>Lang</th><th class="n">Outsiders</th><th class="n">Merged</th><th class="n">Merged 60d</th><th class="n">Merges/wk</th><th>Last outsider merge</th><th>Top outsiders</th><th>Lane</th></tr></thead><tbody>${rows}</tbody></table></div></details>` : ""}
+  </div>`;
+}
+function repoPanel() {
+  const head = `<form class="check" id="checkForm"><input id="checkUrl" type="url" required value="${esc(S.draft)}" placeholder="Paste a YC company page, company website or GitHub link" aria-label="Company link"><button class="btn pri" ${S.checking ? "disabled" : ""}>${S.checking ? (LOCAL ? "Checking… up to 2 min" : "Queuing…") : LOCAL ? "Check repos" : "Queue check"}</button></form>
+    <div class="keys" style="padding:0 4px">${LOCAL ? "" : "Checks run on Jasmeet's Mac at the next sync (9:25 and 18:25) and show up here. "}Outsider = a PR author from a fork who isn't a bot or org member. First mover = active team, nobody outside yet: aim for 15–20 merged PRs, then reach out.</div>`;
+  const pend = S.checks.filter(c => c.state !== "done").sort((a, b) => (b.at || 0) - (a.at || 0));
+  const queue = !LOCAL && pend.length ? `<div class="dt"><table><thead><tr><th>Waiting to check</th><th class="w-d">Asked by</th><th class="w-d">When</th><th class="w-d">Status</th></tr></thead><tbody>${pend.map(c => `<tr><td class="news"><div>${esc(c.url)}</div></td><td class="mut">${esc(PEOPLE.find(([k]) => k === c.by)?.[1] || "–")}</td><td class="mut">${c.at ? esc(ago(c.at)) : "–"}</td><td class="mut" title="${esc(c.error || "")}">${c.state === "failed" ? "Failed" : "Queued"}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const seen = new Set(), list = [...S.audits].sort((a, b) => String(b.at).localeCompare(String(a.at))).filter(a => { const k = String(a.github || a.input || "").toLowerCase().split("/")[0]; if (seen.has(k)) return false; seen.add(k); return true; });
+  return head + queue + (list.length ? list.map(auditCard).join("") : emptyBox("No companies checked yet", "Paste a link above, or use Check their repos on any job."));
+}
+const checkId = url => keyOf(String(url || "").replace(/^https?:\/\/(www\.)?/, ""));
+const queuedFor = url => S.checks.some(c => c.id === checkId(url) && c.state === "queued");
+async function queueCheck(url) {
+  if (!S.db) return note("Queuing a check needs a signed-in Claude account.", true);
+  if (!/^https:\/\//.test(url)) url = url.replace(/^http:/, "https:");
+  S.checking = true; render();
+  try { await S.db.doc("checks/" + checkId(url)).set({url: url.slice(0, 300), by: viewer(), at: Date.now(), state: "queued"}); S.draft = ""; note("Queued. Jasmeet's Mac runs it at the next sync, 9:25 or 18:25, and the result shows here."); }
+  catch (err) { note(err.code === "invalid_argument" || err.code === "permission_denied" ? "You can view this radar but not queue checks. Ask Jasmeet to share it with you as a Contributor." : "Couldn't queue that: " + (err.message || err.code), true); }
+  S.checking = false; render();
+}
+async function runCheck(url) {
+  if (S.checking) return;
+  url = String(url || "").trim(); if (!/^https?:\/\//.test(url)) url = "https://" + url;
+  if (!/^https?:\/\/[A-Za-z0-9._~:\/?#\[\]@!$&()*+,;=%-]+$/.test(url) || url.length > 300) return note("That doesn't look like a link.", true);
+  if (!LOCAL) return queueCheck(url);
+  S.checking = true; render(); note("Checking repos. This reads their PR history and can take up to 2 minutes.");
+  try { const a = await api("/api/audit", {url}); if (a.error && !a.repos) throw new Error(a.error); await loadLocal(); S.draft = ""; note((a.name || "Company") + ": " + (a.summary || "checked")); }
+  catch (e) { note("Repo check failed: " + e.message, true); }
+  S.checking = false; render();
+}
+
+/* ---------- marks ---------- */
+async function saveMark(id, cur) {
+  S.status[id] = cur; render();
+  if (LOCAL) return api("/api/marks", {id, mark: cur}).catch(err => note("Couldn't save that: " + err.message, true));
+  if (!S.db) return note("Saving needs a signed-in Claude account.", true);
+  try { await S.db.doc("status/" + id).set(cur); } catch (err) { note(err.code === "invalid_argument" ? "You can view this radar but not mark items. Ask Jasmeet to share it with you as a Contributor." : "Couldn't save that: " + (err.message || err.code), true); }
+}
+function toggleMark(id, p, v) { const cur = {...(S.status[id] || {})}; cur[p] = cur[p] === v ? "" : v; cur.at = Date.now(); saveMark(id, cur);
+  if (v !== "saved" && cur[p] && !S.f.showDone && isPerson(S.view)) { note(`Marked ${STATE_LBL[v].toLowerCase()}. It's hidden now; turn on Show handled to see it.`); } }
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; S.view = b.dataset.view; S.sel = null; S.limit = 60; store.set("view", S.view); render(); $("#list").scrollTop = 0; });
+$("#bar").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; S.f[b.dataset.f] = !S.f[b.dataset.f]; b.setAttribute("aria-pressed", !!S.f[b.dataset.f]); store.set("f3", S.f); S.limit = 60; render(); });
+for (const b of document.querySelectorAll("[data-f]")) b.setAttribute("aria-pressed", !!S.f[b.dataset.f]);
+$("#range").value = S.range; $("#sort").value = S.sort;
+$("#range").onchange = e => { S.range = e.target.value; store.set("range3", S.range); render(); };
+$("#sort").onchange = e => { S.sort = e.target.value; store.set("sort3", S.sort); render(); };
+let qt; $("#q").oninput = e => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value.trim().toLowerCase(); S.limit = 60; render(); }, 120); };
+$("#list").addEventListener("click", e => {
+  if (e.target.closest("#moreBtn")) { S.limit += 60; return render(); }
+  const d = e.target.closest("[data-done]"); if (d) { const id = d.dataset.done, me = viewer(); return toggleMark(id, me, "done"); }
+  const rc = e.target.closest("[data-recheck]"); if (rc) return runCheck(rc.dataset.recheck);
+  const card = e.target.closest(".job"); if (!card) return;
+  const act = e.target.closest("[data-act]");
+  if (act) { e.stopPropagation(); return toggleMark(card.dataset.id, S.view, act.dataset.act); }
+  if (e.target.closest("a")) return;
+  S.sel = S.sel === card.dataset.id ? null : card.dataset.id; render();
+});
+$("#list").addEventListener("submit", e => { if (e.target.id !== "checkForm") return; e.preventDefault(); runCheck($("#checkUrl").value); });
+$("#list").addEventListener("input", e => { if (e.target.id === "checkUrl") S.draft = e.target.value; });
+$("#drawer").addEventListener("click", e => {
+  const p = S.view, j = jobsFor(p).find(x => x.id === S.sel); if (!j) return;
+  if (e.target.closest("#dClose")) { S.sel = null; return render(); }
+  const a = e.target.closest("[data-dact]"); if (a) return toggleMark(j.id, p, a.dataset.dact);
+  if (e.target.closest("#dAudit")) return runCheck(j.company_site);
+  if (e.target.closest("#dAsk")) return fitCheck(j, p);
+});
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input,select,textarea")) { if (e.key === "Escape") e.target.blur(); return; }
+  if (e.key === "/") { e.preventDefault(); $("#q").focus(); return; }
+  if (e.key === "Escape") { if (S.sel) { S.sel = null; render(); } $("#sheet").hidden = true; return; }
+  if (!isPerson(S.view)) return;
+  const list = visibleJobs(S.view).slice(0, S.limit), i = list.findIndex(j => j.id === S.sel);
+  if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); S.sel = list[Math.min(list.length - 1, i + 1)]?.id || null; render(); document.querySelector(".job.sel")?.scrollIntoView({block: "nearest"}); }
+  else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); S.sel = list[Math.max(0, i - 1)]?.id || null; render(); document.querySelector(".job.sel")?.scrollIntoView({block: "nearest"}); }
+  else if (S.sel && ["s", "a", "e"].includes(e.key)) { const next = list[i + 1]?.id; toggleMark(S.sel, S.view, {s: "saved", a: "applied", e: "hidden"}[e.key]); if (e.key !== "s" && !S.f.showDone) { S.sel = next || null; render(); } }
+  else if (S.sel && e.key === "o") { const u = safeUrl(list[i]?.url); if (u) window.open(u, "_blank", "noopener"); }
+});
+
+/* ---------- Claude (inside Claude only) ---------- */
+function brief(j) { return {title: j.title, company: j.company, about: j.company_one_liner, tags: j.company_tags, location: j.location, workplace: j.workplace, type: j.job_type, min_years: j.min_years, visa: j.visa, salary: j.salary, url: j.url}; }
+async function fitCheck(j, p) {
+  const prof = S.profiles[p]; S.ai[p + j.id] = "Thinking…"; render();
+  try {
+    const r = await S.sample(`You help ${prof?.name || p} decide whether to apply. Candidate:\n${prof?.summary || "(profile not synced yet)"}\n\nJob (JSON):\n${JSON.stringify(brief(j))}\n\nAnswer in plain text, no markdown, under 110 words: 1) Fit: one line. 2) Gaps or risks: one line. 3) Worth applying? yes/maybe/no and why. 4) One opening line for a cold email to the founder that names something real from the job. Don't invent facts about the company.`,
+      {modelTier: "quick", onText: ({text}) => { S.ai[p + j.id] = text; const el = $("#aiBox"); if (el) el.textContent = text; }});
+    S.ai[p + j.id] = r.text;
+  } catch (err) { S.ai[p + j.id] = err.code === "rate_limited" ? "Claude is busy, try again in a minute." : "Claude couldn't answer: " + (err.message || err.code); }
+  render();
+}
+$("#rankBtn").onclick = async () => {
+  const p = S.view, list = visibleJobs(p).slice(0, 30), prof = S.profiles[p]; if (!list.length) return;
+  const b = $("#rankBtn"); b.disabled = true; b.textContent = "Ranking…";
+  try {
+    const out = await S.sample.json(`Score each job 0-100 for how worth applying it is for this candidate (fit, seniority they can realistically get, location works from India: remote open to India best, abroad only with visa sponsorship). Be strict about years.\nCandidate:\n${prof?.summary || p}\n\nJobs:\n${JSON.stringify(list.map(j => ({id: j.id, ...brief(j)})))}\n\nReturn JSON: [{"id": "...", "score": 0-100, "why": "max 16 words"}]`, {modelTier: "default"});
+    for (const r of Array.isArray(out) ? out : []) if (r && r.id) S.rank[p + r.id] = {score: Math.round(Number(r.score) || 0), why: String(r.why || "")};
+    S.sort = "score"; $("#sort").value = "score";
+  } catch (err) { note("Claude ranking failed: " + (err.message || err.code), true); }
+  b.disabled = false; b.textContent = "Rank top 30 with Claude"; render();
+};
+
+/* ---------- runs ---------- */
+let pollT = null, sawAlive = false;
+function runUi(state, line) {
+  const busy = state === "busy";
+  $("#dot").className = "dot" + (busy ? " busy" : state === "err" ? " err" : "");
+  const r = S.runs[0];
+  $("#runState").textContent = busy ? "Fetching…" : state === "err" ? "Last run failed" : r ? `Updated ${ago(r.at)}` : "No runs yet";
+  $("#runLine").textContent = line || (r ? `${fmtNum(r.stats?.counts?.jobs)} jobs read · ${LOCAL ? "runs" : "from Jasmeet's Mac at"} 9:00 and 18:00` : "");
+  const f = $("#fetchBtn"); f.disabled = busy; f.textContent = busy ? "Running…" : "Fetch now";
+  $("#sheetState").textContent = busy ? "running" : "";
+}
+const lastLine = log => (String(log).trim().split("\n").pop() || "").replace(/^\[[\d:]+\]\s*/, "");
+async function pollRun() {
+  if (!LOCAL) return;
+  let st; try { st = await api("/api/status"); } catch (e) { pollT = setTimeout(pollRun, 5000); return; }
+  S.lastLog = st.log || ""; $("#log").textContent = S.lastLog; $("#logBtn").hidden = !S.lastLog;
+  if (st.alive) { sawAlive = true; S.busy = true; runUi("busy", lastLine(S.lastLog)); pollT = setTimeout(pollRun, 3000); return; }
+  S.busy = false; pollT = null;
+  if (sawAlive) { sawAlive = false; if (st.exit === "0") { await loadLocal(); note("New run loaded."); } else { S.runErr = true; note("The radar stopped with an error. Open View log to see why.", true); } }
+  runUi(S.runErr ? "err" : "idle");
+}
+async function fetchNow() {
+  if (!LOCAL || S.busy) return;
+  S.runErr = false; runUi("busy", "Starting…");
+  try { const r = await api("/api/fetch", {}); if (!r.ok) throw new Error(r.message); sawAlive = true; clearTimeout(pollT); pollT = setTimeout(pollRun, 1500); }
+  catch (e) { runUi("err"); note("Couldn't start the radar: " + e.message, true); }
+}
+$("#fetchBtn").onclick = fetchNow;
+$("#logBtn").onclick = () => { $("#sheet").hidden = !$("#sheet").hidden; const l = $("#log"); l.scrollTop = l.scrollHeight; };
+$("#sheetX").onclick = () => $("#sheet").hidden = true;
+
+/* Owner inside Claude can still load a run file by hand. */
+function compact(j) { const o = {...j}; delete o.description; return o; }
+async function syncData(data) {
+  if (!S.db) return note("Saving needs a signed-in Claude account.", true);
+  const stamp = String(data.run || "").replace(/[^0-9-]/g, ""); if (!stamp) return note("That file isn't a radar run.", true);
+  const runRef = S.db.doc("runs/" + stamp);
+  if ((await runRef.get()).exists) return note("That run is already here.");
+  const at = Date.now();
+  for (const [p, rows] of Object.entries(data.matches || {})) for (let i = 0; i < rows.length; i += 60) await S.db.doc(`jobs/${stamp}-${p}-${i / 60}`).set({stamp, at, person: p, jobs: rows.slice(i, i + 60).map(compact)});
+  await runRef.set({stamp, at, stats: data.stats || {}, both: data.both || {}, just_raised: (data.just_raised || []).slice(0, 60), x_posts: (data.x_posts || []).slice(0, 40)});
+  note("Run " + stamp + " imported.");
+}
+$("#importFile").onchange = async e => { const f = e.target.files?.[0]; if (!f) return; try { await syncData(JSON.parse(await f.text())); } catch (err) { note("That file isn't a radar run: " + (err.message || err), true); } e.target.value = ""; };
+
+/* ---------- boot ---------- */
+async function loadLocal() {
+  const d = await api("/api/data?days=0");
+  S.runs = d.runs; S.jobs = d.jobs; S.status = d.status || {}; S.profiles = d.profiles || {};
+  S.audits = d.audits || []; S.me = isPerson(d.me) ? d.me : "jasmeet"; if (!S.view) S.view = S.me; render(); if (!S.busy) runUi(S.runErr ? "err" : "idle");
+}
+(async () => {
+  if (LOCAL) {
+    $("#fetchBtn").hidden = false;
+    try { await loadLocal(); } catch (e) { note("Can't reach the local radar server: " + e.message, true); }
+    pollRun(); setInterval(() => { if (!S.busy) loadLocal().catch(() => {}); }, 120000);
+    setInterval(() => { if (!S.busy) runUi(S.runErr ? "err" : "idle"); }, 60000);
+    return;
+  }
+  const [db, user, sample] = await Promise.all(["db", "user", "sample"].map(n => claude.use(n).catch(() => null)));
+  S.db = db; S.sample = sample;
+  const owner = !!(await user?.isOwner().catch(() => false));
+  const setWho = who => {
+    S.me = who; store.set("who", who); $("#pick").hidden = true;
+    for (const b of document.querySelectorAll("#who [data-who]")) b.setAttribute("aria-pressed", b.dataset.who === who);
+    $("#importLbl").hidden = $("#fetchHint").hidden = who !== "jasmeet";
+    if (isPerson(S.view) || !S.view) S.view = who; S.sel = null; render();
+  };
+  document.addEventListener("click", e => { const b = e.target.closest("[data-who]"); if (b) setWho(b.dataset.who); });
+  const saved = store.get("who", null);
+  if (owner) { $("#who").hidden = false; if (isPerson(saved)) setWho(saved); else { S.me = "jasmeet"; $("#pick").hidden = false; } }
+  else S.me = user ? "anshika" : null;
+  if (!db) { runUi("idle"); render(); return note("Sign in to Claude to see the radar.", true); }
+  const slow = setTimeout(() => note("Can't reach the saved data yet. It may be out of date."), 10000);
+  const ok = snap => { if (!snap.metadata.fromCache) clearTimeout(slow); };
+  const err = e => { clearTimeout(slow); note("Data connection lost: " + (e.message || e.code), true); };
+  db.collection("runs").orderBy("at", "desc").limit(1000).onSnapshot(s => { ok(s); S.runs = s.docs.map(d => d.data()); runUi("idle"); render(); }, err);
+  db.collection("jobs").orderBy("at", "desc").limit(1000).onSnapshot(s => { ok(s); S.jobs = s.docs.map(d => d.data()); render(); }, err);
+  db.collection("status").onSnapshot(s => { const m = {}; for (const d of s.docs) m[d.id] = d.data(); S.status = m; render(); }, err);
+  db.collection("audits").orderBy("at", "desc").limit(100).onSnapshot(s => { S.audits = s.docs.map(d => d.data()); render(); }, err);
+  db.collection("checks").limit(200).onSnapshot(s => { S.checks = s.docs.map(d => ({...d.data(), id: d.id})); render(); }, () => {});
+  db.doc("config/profiles").onSnapshot(s => { S.profiles = s.data()?.profiles || {}; }, () => {});
+  setInterval(() => runUi("idle"), 60000);
+  render();
+})();
+}
+</script>
+</body>
+</html>
