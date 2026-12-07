@@ -1,7 +1,9 @@
-"""Print the latest run as compact database writes for the shared Job Radar artifact (Anshika's view).
+"""Print runs and repo checks the shared Job Radar view doesn't have yet, as compact database writes.
 
-    .venv/bin/python -m radar.export_sync          -> {"stamp", "batches": [[op, ...]], "audits": [[op, ...]]}
-    .venv/bin/python -m radar.export_sync --mark-audits   (after the audit batches are written)
+    .venv/bin/python -m radar.export_sync              -> {"runs": [{"stamp", "batches": [[op, ...]]}], "audits": [[op, ...]]}
+    .venv/bin/python -m radar.export_sync --mark-done  (after every batch is written)
+
+Runs go oldest first (up to 4), so a run fetched by hand between syncs isn't skipped.
 
 A scheduled Claude task reads this and sends each batch with db_write. Kept small on purpose:
 only the fields the page shows, so each upload costs little Claude usage.
@@ -18,6 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CHUNK = 40
 SYNCED = ROOT / "state" / "audits_synced.json"
+RUNS_SYNCED = ROOT / "state" / "runs_synced.json"
+PENDING = ROOT / "state" / "sync_pending.json"
 TOP = ("at", "name", "input", "github", "yc", "site", "open_source", "best", "summary", "error")
 REPO = ("repo", "url", "stars", "lang", "truncated", "outsiders_ever", "outsider_merged_ever", "outsiders_merged_60d",
         "merges_per_week", "median_days_to_merge", "last_outsider_merge", "top_outsiders", "lane", "ours", "error")
@@ -54,14 +58,7 @@ def compact(j: dict) -> dict:
     return {k: v for k, v in out.items() if v not in ("", None, [], {})}
 
 
-def main() -> int:
-    if "--mark-audits" in sys.argv:
-        done = set(json.loads(SYNCED.read_text())) if SYNCED.exists() else set()
-        done |= {o["path"].split("/", 1)[1] for o in audit_ops()}
-        SYNCED.write_text(json.dumps(sorted(done)))
-        print(f"marked {len(done)} audits as synced")
-        return 0
-    d = json.loads((ROOT / "digests" / "latest.json").read_text())
+def run_batches(d: dict) -> list:
     stamp = d["run"]
     at = int(datetime.strptime(stamp, "%Y-%m-%d-%H%M").timestamp() * 1000) if stamp else int(time.time() * 1000)
     ops = []
@@ -75,9 +72,37 @@ def main() -> int:
         "stamp": stamp, "at": at, "both": d.get("both", {}), "just_raised": raised, "x_posts": d.get("x_posts", [])[:20],
         "stats": {"counts": (d.get("stats") or {}).get("counts", {}), "x_note": (d.get("stats") or {}).get("x_note", "")}}})
     # the runs doc goes last, so the page only shows a run once its jobs are in
-    batches = [ops[i:i + 4] for i in range(0, len(ops) - 1, 4)] + [[ops[-1]]]
+    body = ops[:-1]
+    return [body[i:i + 4] for i in range(0, len(body), 4)] + [[ops[-1]]]
+
+
+def unsynced_runs() -> list:
+    """Run digests the shared view doesn't have, oldest first (at most 4)."""
+    files = sorted((ROOT / "digests").glob("20*.json"))
+    if not RUNS_SYNCED.exists():
+        return files[-1:]
+    done = set(json.loads(RUNS_SYNCED.read_text()))
+    return [f for f in files[-8:] if f.stem not in done][-4:]
+
+
+def main() -> int:
+    if "--mark-done" in sys.argv or "--mark-audits" in sys.argv:
+        pend = json.loads(PENDING.read_text()) if PENDING.exists() else {"runs": [], "audits": []}
+        done = set(json.loads(SYNCED.read_text())) if SYNCED.exists() else set()
+        SYNCED.write_text(json.dumps(sorted(done | set(pend.get("audits", [])))))
+        runs = set(json.loads(RUNS_SYNCED.read_text())) if RUNS_SYNCED.exists() else set()
+        RUNS_SYNCED.write_text(json.dumps(sorted(runs | set(pend.get("runs", [])))[-60:]))
+        PENDING.unlink(missing_ok=True)
+        print(f"marked {len(pend.get('runs', []))} runs and {len(pend.get('audits', []))} repo checks as synced")
+        return 0
+    runs = []
+    for f in unsynced_runs():
+        d = json.loads(f.read_text())
+        if d.get("run"):
+            runs.append({"stamp": d["run"], "batches": run_batches(d)})
     aops = audit_ops()
-    print(json.dumps({"stamp": stamp, "batches": batches, "audits": [aops[i:i + 3] for i in range(0, len(aops), 3)]}, ensure_ascii=False, separators=(",", ":")))
+    PENDING.write_text(json.dumps({"runs": [r["stamp"] for r in runs], "audits": [o["path"].split("/", 1)[1] for o in aops]}))
+    print(json.dumps({"runs": runs, "audits": [aops[i:i + 3] for i in range(0, len(aops), 3)]}, ensure_ascii=False, separators=(",", ":")))
     return 0
 
 
