@@ -68,9 +68,22 @@ elif ! grep -qE '^GITHUB_TOKEN=.+' .env; then
   say "Optional: install the GitHub CLI and run 'gh auth login' for faster repo checks"
 fi
 
+# 5. Claude Code (optional): powers "Rank top 30 with Claude" using your Claude plan.
+CLAUDE_BIN=$(command -v claude || ls "$HOME/.local/bin/claude" 2>/dev/null || true)
+if [ -z "$CLAUDE_BIN" ] && [ -z "$JR_NO_LAUNCHD" ]; then
+  print -n "Install Claude Code for \"Rank top 30 with Claude\"? [Y/n] "
+  read A
+  if [ "${A:l}" != "n" ]; then
+    curl -fsSL https://claude.ai/install.sh | bash && CLAUDE_BIN="$HOME/.local/bin/claude"
+  fi
+fi
+if [ -n "$CLAUDE_BIN" ] && ! "$CLAUDE_BIN" auth status 2>/dev/null | grep -q '"loggedIn": true'; then
+  say "Sign Claude Code in once: run $CLAUDE_BIN in Terminal and type /login"
+fi
+
 if [ -n "$JR_NO_LAUNCHD" ]; then say "Skipping login items and the app (JR_NO_LAUNCHD)"; exit 0; fi
 
-# 5. Login items: the server (always on, localhost only) and the twice-a-day run.
+# 6. Login items: the server (always on, localhost only) and the twice-a-day run.
 AGENTS="$HOME/Library/LaunchAgents"; mkdir -p "$AGENTS"
 PATHS="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 cat > "$AGENTS/$LABEL_SERVER.plist" <<EOF
@@ -109,7 +122,7 @@ for L in $LABEL_SERVER $LABEL_FETCH; do
 done
 say "Server running on http://localhost:8787 (starts at login); runs at 09:00 and 18:00"
 
-# 6. The app: opens the page in its own window (Chrome if installed, else the default browser).
+# 7. The app: opens the page in its own window (Chrome if installed, else the default browser).
 APP="$HOME/Applications/Job Radar.app"; mkdir -p "$HOME/Applications"
 if [ -d "/Applications/Google Chrome.app" ] || [ -d "$HOME/Applications/Google Chrome.app" ]; then
   OPEN='do shell script "open -na \"Google Chrome\" --args --app=http://localhost:8787 --window-size=1240,860"'
