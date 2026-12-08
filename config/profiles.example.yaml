@@ -4,7 +4,9 @@
 
 shared:
   # Work-mode ranking for both: remote first, then hybrid abroad with visa,
-  # then on-site abroad with visa. India on-site/hybrid is off for both.
+  # then on-site abroad with visa, then abroad with visa not stated (dropped only if it says no
+  # sponsorship). Remote tied to another country and India on-site/hybrid get their own filters in
+  # the app; include_india_onsite: true puts India on-site in the main list instead.
   remote_ok_scopes: [worldwide, india, apac, unknown]   # "unknown" = remote, region not stated
   abroad_needs_visa: true
   include_india_onsite: false

@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
 
-from .filters import TIER_LABEL
+from .filters import EXTRA_TIERS, TIER_LABEL
 from .models import Job
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -142,6 +142,8 @@ def both_view(cands: Dict[str, List[tuple]]) -> dict:
     cities: Dict[str, dict] = defaultdict(lambda: {"jasmeet": 0, "anshika": 0})
     for key, rows in cands.items():
         for j, tier in rows:
+            if tier in EXTRA_TIERS:
+                continue
             by_co[j.company][key].append(j.title)
             if tier in (2, 3):
                 city = (j.location or "").split(";")[0].split(",")[0].strip()

@@ -6,23 +6,29 @@ from typing import Optional, Tuple
 
 from .models import INDIA, Job
 
-TIER_LABEL = {1: "remote", 2: "hybrid abroad + visa", 3: "on-site abroad + visa", 4: "check location"}
+TIER_LABEL = {1: "remote", 2: "hybrid abroad + visa", 3: "on-site abroad + visa", 4: "check location",
+              5: "abroad, visa not stated", 6: "remote, other country only", 7: "on-site in India"}
+EXTRA_TIERS = (6, 7)  # kept for their own filters in the app, left out of the main list and "Both of you"
 
 
 def work_tier(job: Job, shared: dict) -> Optional[int]:
-    """1 remote OK, 2 hybrid abroad with visa, 3 on-site abroad with visa, 4 unclear. None = reject."""
+    """1 remote OK, 2 hybrid abroad with visa, 3 on-site abroad with visa, 4 unclear,
+    5 hybrid/on-site abroad with visa not stated, 6 remote but only for another country,
+    7 hybrid/on-site in India. None = reject (abroad and says no sponsorship)."""
     loc = job.location or ""
     in_india = bool(INDIA.search(loc))
     if job.workplace == "remote":
         if job.remote_scope in shared["remote_ok_scopes"] or job.visa == "not-required":
             return 1
-        return None  # remote, but tied to US/EU/other residency
+        return 6  # remote, but tied to US/EU/other residency
     if job.workplace in ("hybrid", "onsite"):
         if in_india:
-            return 1 if shared.get("include_india_onsite") else None
+            return 1 if shared.get("include_india_onsite") else 7
         if job.visa == "sponsors" or not shared.get("abroad_needs_visa", True):
             return 2 if job.workplace == "hybrid" else 3
-        return None
+        if job.visa == "no":
+            return None
+        return 5  # visa not mentioned: worth a look
     return 4 if not loc else None
 
 
@@ -58,7 +64,7 @@ def rule_score(job: Job, prof: dict, tier: Optional[int]) -> int:
             s += 6
         elif re.search(r"(?<![a-z])" + re.escape(k) + r"(?![a-z])", text):
             s += 2
-    s += {1: 12, 2: 6, 3: 3, 4: 0}.get(tier or 4, 0)
+    s += {1: 12, 2: 6, 3: 3, 4: 0, 5: 1}.get(tier or 4, 0)
     if job.oss and job.oss.get("active"):
         s += 8
     if any(t.startswith("raised") for t in job.company_tags):
