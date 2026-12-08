@@ -57,7 +57,8 @@ def score_batch(jobs: List[Job], prof: dict) -> Dict[str, dict]:
         "You screen job postings for one candidate. Score each job 0-100 for how worth applying it is: "
         "fit with the candidate's experience level and skills, whether they can realistically get it, "
         "and whether the location/work mode works for someone in India (remote open to India is best; "
-        "abroad only with visa sponsorship). Be strict about seniority: roles that really need more years "
+        "on-site or hybrid abroad is good with visa sponsorship, still possible when visa isn't mentioned, "
+        "out if it says no sponsorship). Be strict about seniority: roles that really need more years "
         "than the candidate has score under 30. Reply with JSON only: "
         '[{"id": "...", "score": 0-100, "why": "max 18 words, concrete"}]'
     )
