@@ -48,7 +48,7 @@ APAC = re.compile(r"\b(apac|asia|asia[- ]pacific|south asia|ist\b|gmt\+5:30|utc\
 WORLD = re.compile(r"\b(worldwide|anywhere|global|globally|world|any location|all countries|international)\b", re.I)
 EUROPE = re.compile(r"\b(europe|emea|eu\b|european union|uk\b|united kingdom|germany|france|spain|netherlands|ireland|poland|portugal|sweden|denmark|cet|cest)\b", re.I)
 US = re.compile(r"\b(us|usa|u\.s\.|united states|americas|north america|canada|est|pst|cst|us-only|us only)\b", re.I)
-REMOTE = re.compile(r"\bremote\b|\bwork from home\b|\bwfh\b|\bdistributed\b|\banywhere\b", re.I)
+REMOTE = re.compile(r"\bremote\b|\bwork from home\b|\bwfh\b|\bdistributed\b|\banywhere\b|\bhome[- ]?based\b", re.I)
 HYBRID = re.compile(r"\bhybrid\b", re.I)
 
 
