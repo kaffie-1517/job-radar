@@ -196,6 +196,8 @@ details summary{cursor:pointer;color:var(--ink2);font-size:13px;margin-top:10px}
         <button class="chip" data-f="first" aria-pressed="false">First-mover repo</button>
         <button class="chip" data-f="yc" aria-pressed="false">YC</button>
         <button class="chip" data-f="intern" aria-pressed="false">Intern / new grad</button>
+        <button class="chip" data-f="abroadRemote" aria-pressed="false" title="Remote roles open only to people in another country">Remote abroad</button>
+        <button class="chip" data-f="indiaOnsite" aria-pressed="false" title="On-site or hybrid roles in India">On-site India</button>
         <button class="chip" data-f="saved" aria-pressed="false">Saved</button>
       </span>
       <span class="grow"></span>
@@ -264,6 +266,8 @@ function pass(j, p) {
   const f = S.f;
   if (!f.showDone && handled(j.id, p)) return false;
   if (f.saved && mark(j.id, p) !== "saved") return false;
+  if (f.abroadRemote || f.indiaOnsite) { if (!((f.abroadRemote && j.tier === 6) || (f.indiaOnsite && j.tier === 7))) return false; }
+  else if (j.tier === 6 || j.tier === 7) return false;
   if (f.remote && j.workplace !== "remote") return false;
   if (f.visa && !(j.tier === 2 || j.tier === 3)) return false;
   if (f.oss && !j.oss?.active) return false;
@@ -320,6 +324,9 @@ function tagsFor(j) {
   if (j.oss?.first_mover) t.push(`<span class="tag g">First-mover repo</span>`);
   if (j.workplace === "remote") t.push(`<span class="tag b">Remote</span>`);
   if (j.visa === "sponsors") t.push(`<span class="tag b">Visa sponsor</span>`);
+  else if (j.tier === 5) t.push(`<span class="tag">Visa not stated</span>`);
+  if (j.tier === 6) t.push(`<span class="tag">Remote: other country</span>`);
+  if (j.tier === 7) t.push(`<span class="tag">On-site India</span>`);
   if (j.job_type && j.job_type !== "full-time") t.push(`<span class="tag">${esc(j.job_type)}</span>`);
   return t.join("");
 }
@@ -542,7 +549,7 @@ $("#rankBtn").onclick = async () => {
     b.disabled = false; b.textContent = "Rank top 30 with Claude"; return render();
   }
   try {
-    const out = await S.sample.json(`Score each job 0-100 for how worth applying it is for this candidate (fit, seniority they can realistically get, location works from India: remote open to India best, abroad only with visa sponsorship). Be strict about years.\nCandidate:\n${prof?.summary || p}\n\nJobs:\n${JSON.stringify(list.map(j => ({id: j.id, ...brief(j)})))}\n\nReturn JSON: [{"id": "...", "score": 0-100, "why": "max 16 words"}]`, {modelTier: "default"});
+    const out = await S.sample.json(`Score each job 0-100 for how worth applying it is for this candidate (fit, seniority they can realistically get, location works from India: remote open to India best, on-site abroad good with visa sponsorship and still possible when visa isn't mentioned). Be strict about years.\nCandidate:\n${prof?.summary || p}\n\nJobs:\n${JSON.stringify(list.map(j => ({id: j.id, ...brief(j)})))}\n\nReturn JSON: [{"id": "...", "score": 0-100, "why": "max 16 words"}]`, {modelTier: "default"});
     const ids = new Set(list.map(j => j.id)), now = Date.now(); let n = 0;
     for (const r of Array.isArray(out) ? out : []) if (r && ids.has(r.id)) { S.rank[p + r.id] = {score: Math.max(0, Math.min(100, Math.round(Number(r.score) || 0))), why: String(r.why || "").slice(0, 160), at: now}; n++; }
     if (!n) throw new Error("Claude's answer had no scores. Try again.");
